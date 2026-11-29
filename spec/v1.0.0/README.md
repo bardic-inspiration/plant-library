@@ -95,7 +95,9 @@ Confirmed during spec drafting and review:
 - **Percent-of-palette matching:** dual plain-language modes—**Contains ≥ X%
   of `{palette}`** (coverage, default) and **≥ X% of project is from
   `{palette}`** (compliance, by species or quantity)—with an **Include
-  cultivars** toggle ([palettes.md](palettes.md#percent-of-palette-matching)).
+  cultivars** toggle; an ad hoc reference project stays pinned as a
+  `Reference` anchor at the top of the Projects panel and outlined on the map,
+  separate from the match count ([palettes.md](palettes.md#percent-of-palette-matching)).
 - **Unused catalog species:** when plant filters or search are active,
   matching species with `0` matching projects appear **inline** at the bottom
   of the Species panel (`0 projects · 0 plants`) rather than hidden behind a
@@ -156,14 +158,7 @@ its hardest case.
 
 ## Open questions
 
-Collected from the area files; no part with an open question is built until
-answered:
-
-1. **Ad hoc reference project in results** — when using Project X's plant list
-   as an ad hoc reference palette, decide whether Project X stays visible
-   (pinned at top as `Reference` and outlined on the map as a geographic
-   anchor) or is excluded from results so only *other* projects appear
-   ([`palettes.md`](palettes.md#open-questions)).
+None. Every area in `spec/v1.0.0/` is settled and ready for A1–A6 pilots.
 
 ## Deferred (recorded with intent)
 

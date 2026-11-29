@@ -114,6 +114,11 @@ project `P` (with quantities `q_P(s)`).
    - Projects sort by **Palette match (high → low)** automatically when a
      palette filter is applied (ties broken by shared species count, then
      name).
+   - **Ad hoc reference project anchor:** when the reference palette comes
+     from a project (`palette=project/<id>`), that project stays pinned at
+     the top of the Projects panel tagged `Reference` (never hidden, never
+     inflating the match count—header reads *"Reference + N matching
+     projects"*).
 3. **Species result panel (while a palette filter is active):**
    - Continues showing every species planted across the matching projects,
      with a crisp text badge (`In palette`) on species belonging to `S_R` so
@@ -128,7 +133,9 @@ project `P` (with quantities `q_P(s)`).
    - Only projects meeting the threshold appear on the map (in Pins or
      Halftone mode).
    - In Pins mode, clicking a pin displays its exact palette match % in the
-     popover.
+     popover. When the reference palette is a project (`palette=project/<id>`),
+     that reference project's pin stays visible on the map with a distinct
+     selection ring (`--map-selection`) as a geographic anchor.
 
 ## Cases
 
@@ -137,8 +144,10 @@ project `P` (with quantities `q_P(s)`).
   12 species, sorted highest match first, each row showing its exact `%` and
   `n/12` fraction.
 - Ad hoc palette from a project (`Use "Bothell Main Street" plant list`) at
-  `50%`: sets `palette=project/bothell-main-street&paletteMin=50` and shows
-  comparable projects across WA/OR/CA.
+  `50%`: sets `palette=project/bothell-main-street&paletteMin=50`, pins
+  Bothell Main Street at the top of the Projects panel tagged `Reference`
+  (outlined on the map), and lists comparable projects beneath it as
+  *"Reference + N matching projects"*.
 - Agency approved list (80 species) in *From palette* mode (`paletteMode=from`
   or `from-qty`) at `75%`: returns projects where ≥ 75% of the project's
   specified species (or plant quantity) belong to the approved list.
@@ -153,10 +162,9 @@ project `P` (with quantities `q_P(s)`).
 
 ## Done when
 
-- The remaining open question below is settled and recorded in
-  [`docs/decisions.md`](../../docs/decisions.md).
 - `lib/palette-match.ts` has pure unit tests for `contains`, `from`, and
-  `from-qty` modes, `Include cultivars` roll-up, threshold filtering,
+  `from-qty` modes, `Include cultivars` roll-up, ad hoc reference project
+  anchoring (pinned and excluded from match count), threshold filtering,
   tie-breaking sort, size deduplication, unsourced name handling, empty
   palette handling, and URL round-trips.
 - Palettes are removed from top-level Atlas results and map points; saved
@@ -168,15 +176,7 @@ project `P` (with quantities `q_P(s)`).
 
 ## Open questions
 
-- **Ad hoc reference project in results:** when a user clicks *"Use Project
-  X's plant list as reference palette"*, Project X itself matches 100%.
-  Decide whether Project X should:
-  1. **Stay visible as a pinned `Reference` anchor** (pinned at top of the
-     Projects panel tagged `Reference` and outlined with a ring on the map,
-     while kept separate from the match count: *"Reference + 6 matching
-     projects"*), or
-  2. **Be excluded from results** so the panel and map show only *other*
-     projects matching it.
+None.
 
 ## Out of scope
 
