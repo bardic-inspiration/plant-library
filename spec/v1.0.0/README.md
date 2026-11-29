@@ -81,7 +81,7 @@ forward unchanged. Five apply with particular force in v1.0.0:
 
 ## Decisions settled from #86
 
-Confirmed before drafting this spec:
+Confirmed during spec drafting and review:
 
 - **Two simultaneous panels:** desktop shows **Projects** and **Species**
   simultaneously in the right column rather than behind a mode switch
@@ -92,10 +92,25 @@ Confirmed before drafting this spec:
 - **Density visualization:** a **color-coded halftone dot density map** (sharp
   hexagonal halftone dots and multi-ink rosettes, switchable against **Pins**,
   encoding project count or plant quantity) ([map-graphics.md](map-graphics.md#halftone-dot-density-mode)).
+- **Percent-of-palette matching:** dual plain-language modes—**Contains ≥ X%
+  of `{palette}`** (coverage, default) and **≥ X% of project is from
+  `{palette}`** (compliance, by species or quantity)—with an **Include
+  cultivars** toggle ([palettes.md](palettes.md#percent-of-palette-matching)).
+- **Unused catalog species:** when plant filters or search are active,
+  matching species with `0` matching projects appear **inline** at the bottom
+  of the Species panel (`0 projects · 0 plants`) rather than hidden behind a
+  disclosure ([atlas.md](atlas.md#coupled-query-model)).
+- **Client type deferred:** no `clientType` field in v1.0.0; rely on
+  `projectType` and tags ([atlas.md](atlas.md#cases)).
+- **Workspace removed:** `/workspace/` is removed altogether; saved standard
+  palettes are contributed through `/contribute/`, and ad hoc comparison
+  palettes live directly in the Atlas Reference palette control
+  ([migration.md](migration.md#route-and-url-migration)).
 - **Rename and migration:** `plant-library` becomes **`plant-atlas`** (**Plant
   Atlas**); `/` becomes the map-first Atlas, `/map/` redirects to `/` keeping
-  its query string, and `spec/v1/library.md` and `spec/v1/map.md` are
-  superseded ([migration.md](migration.md)).
+  its query string, the top bar is **Atlas · Contribute · About**, and
+  `spec/v1/library.md` and `spec/v1/map.md` are superseded
+  ([migration.md](migration.md)).
 
 ## Areas
 
@@ -107,9 +122,9 @@ sections Goal, Design, Cases, Done when, Open questions, and Out of scope.
 | [`atlas.md`](atlas.md) | The map-first shell at `/`, desktop three-pane and mobile three-screen layouts, coupled Projects + Species query model, search/autocomplete, result rows, URL state |
 | [`spatial-filters.md`](spatial-filters.md) | Explicit-only spatial scope, full spatial filter taxonomy, State and Ecoregion picking, Drawn area polygon/rectangle tool |
 | [`map-graphics.md`](map-graphics.md) | Pins mode, color-coded halftone dot density mode (hex binning, rosette multi-ink encoding, count vs. quantity, tokens, legend, drill-down), retiring the v1 choropleth |
-| [`palettes.md`](palettes.md) | Palettes as comparison references (saved standards + ad hoc), percent-of-palette matching proposals, UI and map display, role of `/workspace/` |
+| [`palettes.md`](palettes.md) | Palettes as comparison references (saved standards + ad hoc), dual-mode percent-of-palette matching with cultivar toggle, UI and map display |
 | [`details.md`](details.md) | Vertically scrollable Plant and Project detail modals, standalone URLs and "Open in new tab", contextual Atlas filter actions, palette-diff highlighting |
-| [`migration.md`](migration.md) | `plant-library` → `plant-atlas` rename, route and query-param migration, top-bar streamlining, fate of every `spec/v1/` file |
+| [`migration.md`](migration.md) | `plant-library` → `plant-atlas` rename, route and query-param migration, removing `/workspace/`, top-bar streamlining, fate of every `spec/v1/` file |
 
 ## UX goals and measurable criteria
 
@@ -122,7 +137,7 @@ Every UX goal from issue #86 maps to a concrete check:
 | 3 | Show data, don't interpret it | Component and template tests confirm rows, tooltips, and legends carry only factual measures (counts, quantities, sizes, dates, shares, sample sizes) with no qualitative scores or editorial prose. |
 | 4 | Predictable spatial scope | Automated test: panning and zooming the map updates `center`/`zoom` in the URL only and leaves the Projects list, Species list, counts, and halftone totals identical. Results change only on explicit filter actions. |
 | 5 | Stay legible at scale | Benchmark + snapshot test with 500 generated fixture projects across WA/OR/CA: Pins cluster with zero overlapping marks at zooms 4–7; Halftone binning computes in < 50 ms with non-overlapping hex rosettes; results panels stay smooth to scroll. |
-| 6 | Current state is always visible and shareable | Pure round-trip tests (`parseQuery` / `serializeQuery`) and Playwright reload test: active search, plant/project facets, states, ecoregions, drawn area, palette + threshold, map mode, halftone encoding, color-by, map position, and open modal all survive reload and URL sharing. |
+| 6 | Current state is always visible and shareable | Pure round-trip tests (`parseQuery` / `serializeQuery`) and Playwright reload test: active search, plant/project facets, states, ecoregions, drawn area, palette + threshold + mode + cultivar toggle, map mode, halftone encoding, color-by, map position, and open modal all survive reload and URL sharing. |
 | 7 | Comfortable on desktop, usable on a phone | `npm run a11y` (Playwright + axe-core WCAG 2.2 AA) passes at `1280×800` (three-pane layout) and `360×740` (Filters / Map / List screens) across opening state, filtered state, halftone mode, drawn area, palette filter, and open modal, with zero horizontal overflow and ≥ 44 px (`--p-hit`) touch targets. |
 
 ## Milestones
@@ -136,35 +151,27 @@ its hardest case.
 | A2 | Spatial filter tools | State & Ecoregion map pickers synced with Spatial filter section, Drawn area polygon/rectangle tool, point-in-polygon filtering (`lib/spatial.ts`), `area` URL encoding & legacy `bbox` compatibility | [`spatial-filters.md`](spatial-filters.md) |
 | A3 | Halftone dot density map | Pins / Halftone mode switch, zoom-adaptive hexagonal halftone engine (`lib/halftone.ts`), count vs. quantity encoding, form / project-type / selected-species color coding, multi-ink rosettes, `--map-halftone-*` tokens, halftone legend & cell drill-down, 500-project scale test, retiring the v1 `plant-use` choropleth | [`map-graphics.md`](map-graphics.md) |
 | A4 | Detail modals | Vertically scrollable Plant & Project modals fetching `data/<type>/<id>.json` on demand, URL `detail` param, "Open in new tab" to standalone pages, contextual filter actions ("Filter Atlas to this species", "Use as reference palette") | [`details.md`](details.md) |
-| A5 | Reference palettes & matching | Removing palettes from top-level browsing/map points, saved standard + ad hoc reference palette picker, percent-of-palette matching (once open question is settled), match % on project rows and in Project modals | [`palettes.md`](palettes.md) |
-| A6 | Rename & migration | `plant-library` → `plant-atlas` rename (`config/site.json`, `package.json`, base path, storage/env fallbacks, docs), `/map/` → `/` query-preserving redirect, legacy query param mapping, streamlined top bar, retiring superseded `spec/v1/` files | [`migration.md`](migration.md) |
+| A5 | Reference palettes & matching | Removing palettes from top-level browsing/map points, saved standard + ad hoc reference palette picker, dual-mode percent-of-palette matching (`Contains` / `From palette`) with `Include cultivars` toggle, match % on project rows and in Project modals | [`palettes.md`](palettes.md) |
+| A6 | Rename & migration | `plant-library` → `plant-atlas` rename (`config/site.json`, `package.json`, base path, storage/env fallbacks, docs), removing `/workspace/` and *Add to list* / *Open in workspace*, `/map/` → `/` query-preserving redirect, legacy query param mapping, streamlined top bar, retiring superseded `spec/v1/` files | [`migration.md`](migration.md) |
 
 ## Open questions
 
 Collected from the area files; no part with an open question is built until
 answered:
 
-1. **Percent-of-palette computation and display** — choose among Proposals A–D
-   (recommended: Proposal D, plain-language *Contains ≥ X% of palette* and
-   *≥ X% of project from palette*) and cultivar-to-species matching rule
+1. **Ad hoc reference project in results** — when using Project X's plant list
+   as an ad hoc reference palette, decide whether Project X stays visible
+   (pinned at top as `Reference` and outlined on the map as a geographic
+   anchor) or is excluded from results so only *other* projects appear
    ([`palettes.md`](palettes.md#open-questions)).
-2. **Client type filter** — issue #86's example query mentions *"clients of
-   type: public university"*; decide whether `clientType` becomes a project
-   vocabulary field in v1.0.0 or stays deferred while `projectType: campus`
-   and tags cover it ([`atlas.md`](atlas.md#open-questions)).
-3. **Unused catalog species in Species panel** — confirm whether species with
-   0 matching projects sit behind a collapsed disclosure at the bottom of the
-   Species panel (default proposed) or are shown inline with `0 projects` when
-   searched ([`atlas.md`](atlas.md#open-questions)).
-4. **Top-bar placement of Workspace** — confirm whether `/workspace/` moves
-   out of the top bar (reached from Project/Palette modals and the Palette
-   filter picker) or stays in the top bar ([`migration.md`](migration.md#open-questions)).
 
 ## Deferred (recorded with intent)
 
 - **Saved selection sets overlaid on the map in different colors**
   (side-by-side spatial comparison) — earmarked for **v1.1**.
 - **Configurable result-row fields** — earmarked for **v1.1**.
+- **Client type (`clientType`) vocabulary on projects** — deferred; v1.0.0
+  relies on `projectType` and tags.
 - **Additional spatial filter tools** (County, Place, Climate class —
   including USDA Hardiness Zones once PRISM terms are cleared, D33) —
   **post-v1.0.0** via configuration (`config/overlays.json`, `config/types.json`,

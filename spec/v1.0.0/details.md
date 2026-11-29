@@ -89,8 +89,8 @@ with Atlas-specific contextual actions at the top:
   - **`Use plant list as reference palette`**: closes the modal and loads
     `palette=project/<id>` in the Reference palette filter
     ([palettes.md](palettes.md#reference-palette-sources)).
-  - **`Open in workspace`** (`/workspace/?list=…`), **`Schedule as CSV`**,
-    **`Print schedule`**, **`Entry as JSON`**, and **`Suggest edit`**.
+  - **`Schedule as CSV`**, **`Print schedule`**, **`Entry as JSON`**, and
+    **`Suggest edit`**.
 - **Body (vertical scroll):**
   - Facts table (landscape architect, client when present, type, size,
     budget / cost per acre when present, status, completion, place, county,
@@ -111,8 +111,8 @@ When a reference palette filter is active on the Atlas and the user opens a
 Project modal:
 
 - A compact comparison bar sits directly above the plant schedule showing the
-  project's match percentage and exact fraction (per the chosen rule in
-  [palettes.md](palettes.md#percent-of-palette-matching--design-proposals)).
+  project's match percentage and exact fraction
+  ([palettes.md](palettes.md#percent-of-palette-matching)).
 - **Missing from project:** a collapsible list of reference palette species
   absent from this project (clickable to inspect each plant).
 - **Schedule highlights:** rows whose species belong to the reference palette

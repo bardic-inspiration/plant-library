@@ -107,14 +107,12 @@ Let `P_base` be projects passing (1) and (2), and `S_base` be species passing
   - `Projects` = the passing subset of `P_base`. Each project row also records
     `matchedSpecies` (count of species in `S_base` it lists) and
     `matchedQuantity` (sum of their quantities on that project).
-  - `Species` = species in `S_base` referenced on at least one project in
-    `Projects`, with `projects` and `quantity` computed **strictly over
-    `Projects`**.
-  - Species in `S_base` that appear on **0** matching projects are excluded
-    from the main ranked list (because every Atlas result has project
-    locations) and summarized in a quiet footer disclosure at the bottom of
-    the Species panel: *"N matching species not used on any matching project"*
-    (expandable to inspect or open their Plant modal).
+  - `Species` = all species in `S_base`, with `projects` and `quantity`
+    computed **strictly over `Projects`**. Used species (`projects > 0`) sort
+    first by the active sort; matching species with `0` matching projects
+    appear **inline** beneath them with muted `0 projects · 0 plants` figures
+    so a filtered or searched species is never hidden, while clearly
+    distinguished from species planted on the matching projects.
 - **Facet semantics:** values within one facet combine as **OR**; distinct
   facets combine as **AND**; an entry missing a trait value never matches a
   filter on that trait (P2, D6). Unsourced plain-text plant names never satisfy
@@ -205,7 +203,7 @@ Every Atlas state is serialized canonically in the query string
 | `geo.state` | Selected state codes (repeated) | `geo.state=WA` |
 | `geo.ecoregion` | Selected EPA Level III codes (repeated) | `geo.ecoregion=2` |
 | `area` | Drawn polygon vertices ([spatial-filters.md](spatial-filters.md)) | `area=-122.5,47.4;-122.1,47.4;-122.1,47.8;-122.5,47.8` |
-| `palette`, `paletteMin`, `paletteMode` | Reference palette filter ([palettes.md](palettes.md)) | `palette=palette/rain-garden&paletteMin=75` |
+| `palette`, `paletteMin`, `paletteMode`, `paletteCultivars` | Reference palette filter ([palettes.md](palettes.md)) | `palette=palette/rain-garden&paletteMin=75&paletteCultivars=1` |
 | `map`, `encode`, `color` | Map display mode & halftone options ([map-graphics.md](map-graphics.md)) | `map=halftone&encode=quantity&color=form` |
 | `overlays` | Active reference boundary overlays | `overlays=ecoregions,states` |
 | `center`, `zoom` | Map camera position (view only; never filters) | `center=-122.33,47.61&zoom=7.5` |
@@ -239,7 +237,9 @@ All seven example queries from issue #86:
    (Flagship Task 2): `plant.form=graminoid&plant.height=3-6&geo.state=WA`.
    Projects panel shows WA projects planting at least one 3–6 ft graminoid;
    Species panel shows those graminoids with WA-scoped project counts and
-   quantities; map plots only those WA projects.
+   quantities (with any matching 3–6 ft catalog grasses not yet planted in WA
+   shown inline beneath them at `0 projects · 0 plants`); map plots only
+   those WA projects.
 3. **`Projects containing {species}`** (Flagship Task 1): same as Case 1;
    completes from cold load in 2 interactions (type → pick suggestion).
 4. **`Projects containing at least 75% of {palette}`**:
@@ -258,20 +258,21 @@ All seven example queries from issue #86:
 7. **`Plants of type {grasses} in {dry climates} for {clients of type: public
    university}`**: in v1.0.0, `plant.form=graminoid` pairs with dry
    ecoregions (e.g. Columbia Plateau, Blue Mountains) and `projectType=campus`
-   (or a client-type filter if Open Question 2 adds `clientType`); dedicated
+   (plus open tags where needed); `clientType` is deferred and dedicated
    Climate class spatial filtering arrives post-v1.0.0
    ([spatial-filters.md](spatial-filters.md#spatial-filter-taxonomy)).
 8. **Zero results:** when filters leave 0 matching projects, the map stays
    visible (never hidden, so spatial picks can be undone directly on it), the
    Projects panel shows a clear empty state with *Clear filters*, and the
-   Species panel shows the muted unused-species count if plant filters matched
-   catalog species not on any matching project.
+   Species panel shows any matching catalog species inline at `0 projects ·
+   0 plants`.
 
 ## Done when
 
 - `lib/atlas-query.ts` has unit tests covering all 8 cases above, coupled
-  project/species counts, `match=any` vs. `match=all`, zero-result handling,
-  and URL round-trip serialization.
+  project/species counts, inline `0`-project species when plant filters or
+  search are active, `match=any` vs. `match=all`, zero-result handling, and
+  URL round-trip serialization.
 - Playwright E2E walkthroughs verify Flagship Tasks 1 and 2 in ≤ 3
   interactions from a cold load on both `1280×800` and `360×740`.
 - Automated test confirms panning/zooming never changes either results panel.
@@ -280,21 +281,12 @@ All seven example queries from issue #86:
 
 ## Open questions
 
-- **Client type field (`clientType`):** Issue #86's seventh example query
-  references *"clients of type: public university"*. Currently
-  `schemas/project.schema.json` has `projectType` (which includes `campus` and
-  `civic`) and free-text `client`, but no `clientType` vocabulary. Decide
-  whether v1.0.0 adds an optional `clientType` vocabulary field (e.g.
-  `public-agency`, `university`, `municipal`, `private`, `nonprofit`) to
-  projects (and fixture projects), or defers it and uses `projectType` / tags
-  in v1.0.0.
-- **Unused catalog species visibility:** confirm whether species matching
-  plant filters with 0 matching projects should sit behind the collapsed
-  disclosure at the bottom of the Species panel (proposed above), or appear
-  inline with `0 projects` whenever the user explicitly searches by name.
+None.
 
 ## Out of scope
 
+- Client type (`clientType`) vocabulary field on projects (deferred; v1.0.0
+  relies on `projectType` and tags).
 - Configurable result-row columns (earmarked for v1.1).
 - Natural-language / LLM query bar (requires an API key, deferred).
 - Multi-selection comparison sets on one map (earmarked for v1.1).
