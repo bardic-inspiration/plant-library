@@ -269,7 +269,7 @@ All seven example queries from issue #86:
 
 ## Done when
 
-- `lib/atlas-query.ts` has unit tests covering all 8 cases above, coupled
+- *(Built in A1 pilot, D71)* `lib/atlas-query.ts` has unit tests (`tests/atlas-query.test.ts`) covering all 8 cases above, coupled
   project/species counts, inline `0`-project species when plant filters or
   search are active, `match=any` vs. `match=all`, zero-result handling, and
   URL round-trip serialization.
