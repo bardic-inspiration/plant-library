@@ -19,10 +19,11 @@ Rules for anyone, person or agent, changing this repo.
   Details in [`docs/workflow.md`](docs/workflow.md).
 - **Spec-to-issue pipeline.** Before building a stage spec (`spec/v1.0.0/`,
   `spec/v1/`), decompose it into GitHub issues:
-  - One **tracking issue** per milestone (`tracking` label) with the spec
-    sections, scope assessment, "Done when" criteria, and an ordered checklist
-    of sub-issues.
-  - Ordered **sub-issues** (`dev` label), each scoped to one PR / agent
+  - One **tracking issue** per milestone (`tracking` label, title
+    `<id> <name>`) with the spec sections, scope assessment, "Done when"
+    criteria, and an ordered checklist of sub-issues.
+  - Ordered **sub-issues** (`dev` label, title `<id>: <scope>`, body
+    `Part of #<tracking>`), each scoped to one PR / agent
     session with a single clear boundary (pure-logic pilot first, then
     UI/integration slices).
   - Milestones with non-trivial logic start with a **pilot** sub-issue on
@@ -33,17 +34,23 @@ Rules for anyone, person or agent, changing this repo.
 - **Building the spec.** A PR that builds part of a stage spec deletes that
   part from `spec/` and describes what now exists in `docs/` (present tense).
   Anything decided along the way gets a numbered row in `docs/decisions.md`.
-- **Before pushing & creating a PR.**
+- **Opening a PR, closing its issue, labeling it** — the full standard is
+  [`docs/workflow.md`](docs/workflow.md#pull-requests-issues-and-labels):
   1. Run `npm run lane` (against `origin/main`), `npm run validate`, and
      `npm run build`; for dev work also `npm run check` and `npm test` (and
-     `npm run a11y` and `npm run e2e` on milestone-closing PRs). Don't skip or weaken a check to
-     get green.
-  2. Push the lane branch (`git push -u origin <branch>`) and open a PR with
-     `gh pr create --base main --head <branch> --title "<area>: <summary>"`
-     using `.github/PULL_REQUEST_TEMPLATE/dev.md` or `content.md`.
-  3. Fill in **What changes**, **Spec**, **Decisions**, and **Checks**, link
-     the issue (`Closes #<n>` or `Refs #<n>`), and add `--label milestone` on
-     milestone-closing PRs so CI runs `a11y` and `e2e`.
+     `npm run a11y` and `npm run e2e` on milestone-closing PRs). Don't skip
+     or weaken a check to get green.
+  2. Push the lane branch (`git push -u origin <branch>`) and open one PR
+     per issue against `main`, titled `<area>: <summary> (#<issue>)`, with
+     the lane's template (`.github/PULL_REQUEST_TEMPLATE/dev.md` or
+     `content.md`) and every heading filled in.
+  3. Under **Issues**: `Closes #<n>` for each issue it finishes and
+     `Refs #<tracking>` for its milestone; a milestone-closing PR also
+     closes the tracking issue.
+  4. Labels: the lane and area labels `npm run lane` prints (the labeler
+     adds them too), plus `milestone` on a milestone-closing PR so CI runs
+     `a11y` and `e2e`. Tick the sub-issue in the tracking issue once it
+     merges.
 - **Data has two stages.** The repo is in the **prototype** stage: plant
   data is fixture data for building and testing the site, and accuracy
   isn't required. The **production** dataset is a later stage. Details in

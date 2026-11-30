@@ -1,12 +1,16 @@
 ---
 name: Task
-about: A piece of a milestone, or a Testing backlog check
+about: A sub-issue of a milestone (one PR), or a Testing backlog check
+title: '<milestone id>: <scope>'
+labels: dev
 ---
+
+Part of #<tracking issue>.
 
 ## Goal
 
 ## Spec
 
-<!-- The spec/v1/ section this builds, if any. -->
+<!-- The stage-spec sections this builds (spec/v1.0.0/, spec/v1/), if any. Say whether it closes the milestone. -->
 
 ## Done when

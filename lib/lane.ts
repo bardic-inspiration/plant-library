@@ -13,7 +13,7 @@ export interface LaneResult {
   errors: string[];
   /** The checks CI runs for this PR. */
   checks: Check[];
-  /** Area labels for the PR, from its paths. */
+  /** The PR's labels, as .github/labeler.yml applies them: its lane, its areas, and `documentation` or `migration` (docs/workflow.md). `milestone` is the author's. */
   labels: string[];
   /** True when every changed file is prose (Markdown outside content/), so the reduced checks apply. */
   docsOnly: boolean;
@@ -29,9 +29,16 @@ function isProse(f: string): boolean {
   return /\.md$/i.test(f) && !isContentPath(f);
 }
 
-/** Area labels by path, as .github/labeler.yml applies them. */
+/**
+ * A PR's labels by path, as .github/labeler.yml applies them: the lane
+ * (`content` when every file is a content path, else `dev`), the areas,
+ * `documentation` when every file is prose, and `migration` for a dev PR
+ * that touches content.
+ */
 export function areaLabels(files: string[], lane: Lane | null): string[] {
   const labels = new Set<string>();
+  if (lane) labels.add(lane);
+  if (files.length > 0 && files.every(isProse)) labels.add('documentation');
   for (const f of files) {
     if (f.startsWith('site/')) labels.add('ui');
     if (/^(schemas|config|lib)\//.test(f)) labels.add('data');

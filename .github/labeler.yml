@@ -1,4 +1,16 @@
-# Area labels by path (docs/workflow.md). Mirrors areaLabels() in lib/lane.ts.
+# A PR's labels by path (docs/workflow.md, Pull requests, issues, and labels).
+# Mirrors areaLabels() in lib/lane.ts, so `npm run lane` prints the same set.
+# The lane: content when every file is a content path, else dev.
+content:
+  - changed-files:
+      - all-globs-to-all-files: ['{content,assets/images}/**']
+dev:
+  - changed-files:
+      - all-globs-to-any-file: ['**', '!content/**', '!assets/images/**']
+# Prose only: Markdown outside content/.
+documentation:
+  - changed-files:
+      - all-globs-to-all-files: ['**/*.md', '!content/**']
 ui:
   - changed-files:
       - any-glob-to-any-file: 'site/**'
@@ -11,8 +23,9 @@ map:
 ci:
   - changed-files:
       - any-glob-to-any-file: '.github/**'
+# A dev PR (any file outside content) that also touches content.
 migration:
   - all:
-      - head-branch: ['^dev/']
       - changed-files:
           - any-glob-to-any-file: ['content/**', 'assets/images/**']
+          - all-globs-to-any-file: ['**', '!content/**', '!assets/images/**']

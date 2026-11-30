@@ -12,7 +12,7 @@ describe('lanes', () => {
   it('a dev branch may touch content only as a migration, and is labelled so', () => {
     const r = checkLane('dev/rename-field', ['schemas/plant.schema.json', 'content/plant/acer-circinatum.json']);
     expect(r.ok).toBe(true);
-    expect(r.labels).toEqual(['data', 'migration']);
+    expect(r.labels).toEqual(['data', 'dev', 'migration']);
   });
 
   it('the wrong branch prefix fails', () => {
@@ -51,7 +51,14 @@ describe('lanes', () => {
     expect(docs.checks).toEqual(['check']);
   });
 
-  it('labels areas by path', () => {
-    expect(checkLane('dev/a', ['site/src/pages/index.astro', '.github/workflows/validate.yml', 'geo/states.json']).labels).toEqual(['ci', 'map', 'ui']);
+  it('labels the lane and the areas by path', () => {
+    expect(checkLane('dev/a', ['site/src/pages/index.astro', '.github/workflows/validate.yml', 'geo/states.json']).labels).toEqual(['ci', 'dev', 'map', 'ui']);
+    expect(checkLane('content/a', ['content/plant/a.json']).labels).toEqual(['content']);
+    expect(checkLane('ccr-1a2b-x', ['lib/a.ts']).labels).toEqual(['data', 'dev']);
+  });
+
+  it('labels a prose-only PR documentation', () => {
+    expect(checkLane('dev/a', ['docs/site.md', 'AGENTS.md']).labels).toEqual(['dev', 'documentation']);
+    expect(checkLane('dev/a', ['docs/site.md', 'lib/a.ts']).labels).not.toContain('documentation');
   });
 });
