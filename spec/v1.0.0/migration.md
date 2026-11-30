@@ -1,5 +1,5 @@
 ---
-depends: [atlas, spatial-filters, map-graphics, palettes, details]
+depends: [spatial-filters, map-graphics, palettes, details]
 ---
 
 # Migration and rename to Plant Atlas

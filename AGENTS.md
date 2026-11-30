@@ -36,14 +36,14 @@ Rules for anyone, person or agent, changing this repo.
 - **Before pushing & creating a PR.**
   1. Run `npm run lane` (against `origin/main`), `npm run validate`, and
      `npm run build`; for dev work also `npm run check` and `npm test` (and
-     `npm run a11y` on milestone-closing PRs). Don't skip or weaken a check to
+     `npm run a11y` and `npm run e2e` on milestone-closing PRs). Don't skip or weaken a check to
      get green.
   2. Push the lane branch (`git push -u origin <branch>`) and open a PR with
      `gh pr create --base main --head <branch> --title "<area>: <summary>"`
      using `.github/PULL_REQUEST_TEMPLATE/dev.md` or `content.md`.
   3. Fill in **What changes**, **Spec**, **Decisions**, and **Checks**, link
      the issue (`Closes #<n>` or `Refs #<n>`), and add `--label milestone` on
-     milestone-closing PRs so CI runs `a11y`.
+     milestone-closing PRs so CI runs `a11y` and `e2e`.
 - **Data has two stages.** The repo is in the **prototype** stage: plant
   data is fixture data for building and testing the site, and accuracy
   isn't required. The **production** dataset is a later stage. Details in

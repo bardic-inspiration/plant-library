@@ -1,6 +1,6 @@
 /**
  * Plant Atlas structured search and filter-picker combobox
- * (`spec/v1.0.0/atlas.md#search-and-filter-building`).
+ * (`docs/site.md#atlas`).
  *
  * Client-side MiniSearch autocomplete grouped by Species, Projects, Regions,
  * Traits & Types, and Standard palettes, with Enter free-text `q=<text>`

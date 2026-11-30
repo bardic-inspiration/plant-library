@@ -1,6 +1,6 @@
 /**
  * Removable active filter chips for the Plant Atlas Filters rail
- * (`spec/v1.0.0/atlas.md#search-and-filter-building`).
+ * (`docs/site.md#atlas`).
  */
 import type { AtlasMatchMode, AtlasQuery } from '../../../../lib/atlas-query';
 import { atlasActiveChips, type AtlasChip } from '../../../../lib/atlas-search';

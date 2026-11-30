@@ -27,14 +27,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { render } from 'preact';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
-import { BOUNDS_KEY, BOX_SOURCE, DETAIL_ZOOM, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
-import { paletteFeatures, projectFeatures, type Bounds } from '../../../lib/map-data';
+import { BOUNDS_KEY, BOX_SOURCE, DETAIL_ZOOM, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
+import { highlightFeatures, paletteFeatures, projectFeatures, type Bounds } from '../../../lib/map-data';
 import { pickedRegions, type MapPosition } from '../../../lib/filter';
 import { activeRegion, beforeLayer, choroplethLayers, choroplethPaint, choroplethSteps, layerList, overlaySource, pickedFilter, pickedLayers, pickLayer, type LegendItem, type OverlayMeta } from '../../../lib/overlays';
 import type { RegionUse } from '../../../lib/map-data';
 import type { IndexRecord, LibraryIndex } from '../../../lib/types';
 import { url } from '../../../lib/site';
 import { Card } from '../components/ui/PlantCard';
+import { label as vocabLabel } from '../lib/vocab';
 import { webglAvailable } from '../lib/webgl';
 import './map.css';
 
@@ -104,6 +105,18 @@ export interface MapViewProps {
   onLocate?: (lon: number, lat: number) => void;
   /** A choropleth's figures for a region overlay: each region's use and the projects behind them; undefined when there are none to show. */
   use?: (overlay: OverlayMeta) => { regions: RegionUse[]; projects: number } | undefined;
+  /** The Atlas frame: the canvas fills its container, and the layer list and legends float over it behind an Overlays button. */
+  fill?: boolean;
+  /** A project's popup: its card (default), or a concise popover with its type, place, and an *Open details* link. */
+  popup?: 'card' | 'concise';
+  /** Projects to ring, by key (a hovered result row); redraws on change. */
+  highlight?: readonly string[];
+  /** Called with the project key a pointer enters, and undefined when it leaves. */
+  onHover?: (key: string | undefined) => void;
+  /** The note shown when the browser can't draw the map. */
+  unsupportedNote?: string;
+  /** Called with the overlays that are on, by id, whenever the reader switches one. */
+  onOverlays?: (ids: string[]) => void;
 }
 
 /** "1 project", "2–3 projects": a choropleth step's label. */
@@ -114,6 +127,20 @@ function stepLabel(min: number, max: number): string {
 /** A box as a GeoJSON polygon, for drawing. */
 function boxFeature([w, s, e, n]: Bounds) {
   return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } }] };
+}
+
+/** The concise Atlas popover: name, type, place, and *Open details* (the project page until A4's modal). */
+function concisePopup(rec: IndexRecord | undefined, p: { name: string; url: string; place: string; projectType?: string; status?: string }): HTMLElement {
+  const body = document.createElement('div');
+  body.className = 'map-popup map-popup-concise';
+  const name = Object.assign(document.createElement('p'), { className: 'map-popup-name', textContent: rec?.name ?? p.name });
+  const type = p.projectType ? vocabLabel('projectType', p.projectType) : '';
+  const facts = [type && `${type}${p.status === 'proposed' ? ' (proposed)' : ''}`, p.place].filter(Boolean).join(' · ');
+  const meta = Object.assign(document.createElement('p'), { textContent: facts });
+  const link = Object.assign(document.createElement('a'), { href: rec?.url ?? p.url, textContent: 'Open details' });
+  link.className = 'map-popup-open';
+  body.append(name, meta, link);
+  return body;
 }
 
 /** The project in a popup: its card, as the list view draws it. */
@@ -133,7 +160,7 @@ function popupContent(rec: IndexRecord | undefined, p: { name: string; url: stri
   return body;
 }
 
-export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use }: MapViewProps) {
+export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | undefined>(undefined);
   const added = useRef(new Map<string, Promise<void>>());
@@ -148,6 +175,9 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const [on, setOn] = useState<string[]>(initial);
   const [drawing, setDrawing] = useState(false);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | undefined>(undefined);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const hovered = useRef(onHover);
+  hovered.current = onHover;
   // The click handler is set once, so it reads the current overlays and callbacks through a ref.
   const live = useRef({ registry, on, onPick, regionLabel, onLocate });
   live.current = { registry, on, onPick, regionLabel, onLocate };
@@ -273,7 +303,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
             const f = e.features?.[0];
             if (!f) return;
             const p = f.properties as { key: string; name: string; url: string; place: string; quantity?: number };
-            const body = popupContent(records.current.get(p.key), p);
+            const body = popup === 'concise' ? concisePopup(records.current.get(p.key), p) : popupContent(records.current.get(p.key), p);
             new maplibregl.Popup({ closeButton: true, maxWidth: 'none' }).setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates).setDOMContent(body).addTo(m);
           });
         }
@@ -281,6 +311,8 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
           m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
         }
+        m.on('mousemove', PROJECT_LAYERS[2], (e) => hovered.current?.(String(e.features?.[0]?.properties?.key ?? '') || undefined));
+        m.on('mouseleave', PROJECT_LAYERS[2], () => hovered.current?.(undefined));
       } catch (e) {
         if (!cancelled) {
           setMessage((e as Error).message);
@@ -385,6 +417,15 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     m.getSource<GeoJSONSource>(PALETTE_SOURCE)?.setData((palettes ?? { type: 'FeatureCollection', features: [] }) as GeoJSONSourceSpecification['data'] & object);
   }, [status, features, palettes]);
 
+  // Ring the highlighted projects.
+  const highlightKey = (highlight ?? []).join(',');
+  useEffect(() => {
+    const m = mapRef.current;
+    if (status !== 'ready' || !m) return;
+    m.getSource<GeoJSONSource>(HIGHLIGHT_SOURCE)?.setData(highlightFeatures([...records.current.values()], highlight ?? []) as never);
+    // highlightKey stands for highlight.
+  }, [status, highlightKey]);
+
   // Draw the regions the filters hold as picked, on each selectable overlay once its layers are added.
   const filterKey = JSON.stringify(filters ?? {});
   useEffect(() => {
@@ -481,7 +522,11 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     onBox?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
   };
 
-  const toggle = (id: string, checked: boolean) => setOn((cur) => (checked ? [...cur.filter((x) => x !== id), id] : cur.filter((x) => x !== id)));
+  const toggle = (id: string, checked: boolean) => {
+    const next = checked ? [...on.filter((x) => x !== id), id] : on.filter((x) => x !== id);
+    setOn(next);
+    onOverlays?.(next);
+  };
   const legends = registry.filter((o) => o.legend.length && (o.alwaysOn || on.includes(o.id)));
   const useLegends = use ? shownUse : [];
   const native = (nativeStates?.length ?? 0) > 0;
@@ -490,7 +535,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const hasUse = useLegends.length > 0;
 
   return (
-    <div class={compact ? 'map-view map-view-compact' : 'map-view'} data-status={status} data-projects-rendered={rendered}>
+    <div class={compact ? 'map-view map-view-compact' : fill ? 'map-view map-view-fill' : 'map-view'} data-status={status} data-projects-rendered={rendered} data-projects-drawn={features?.features.length}>
       <div ref={box} class="map-canvas" role="region" aria-label={label} />
       {drawing && (
         <div class="map-draw" onPointerDown={drawStart} onPointerMove={drawMove} onPointerUp={drawEnd} onPointerCancel={() => setDrag(undefined)}>
@@ -502,10 +547,15 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           )}
         </div>
       )}
-      {status === 'unsupported' && <p class="map-note">This browser can't draw the map (it needs WebGL). The list view shows the same entries.</p>}
+      {status === 'unsupported' && <p class="map-note">{unsupportedNote ?? "This browser can't draw the map (it needs WebGL). The list view shows the same entries."}</p>}
       {status === 'error' && <p class="map-note">The map didn't load: {message}</p>}
-      {(showList || legends.length > 0 || native || tools || hasUse) && registry.length > 0 && (
-        <div class="map-panel">
+      {fill && registry.length > 0 && (showList || legends.length > 0) && (
+        <button type="button" class="map-tool map-panel-toggle" aria-expanded={panelOpen} aria-controls="map-overlays-panel" onClick={() => setPanelOpen((o) => !o)}>
+          Overlays
+        </button>
+      )}
+      {(showList || legends.length > 0 || native || tools || hasUse) && registry.length > 0 && (!fill || panelOpen) && (
+        <div class="map-panel" id={fill ? "map-overlays-panel" : undefined}>
           {tools && (
             <div class="map-tools" role="group" aria-labelledby="map-tools-title">
               <p id="map-tools-title" class="map-legend-title">

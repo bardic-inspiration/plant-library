@@ -50,6 +50,8 @@
     /* Region filters: regions picked on the map, and the box filter. */
     --map-selection: var(--site-accent);
     --map-selection-opacity: 0.2;
+    /* The ring around projects a hovered Atlas row points at. */
+    --map-highlight: var(--text);
 
     --map-line-coast: 1px;
     --map-line-boundary: 1px;
@@ -61,6 +63,8 @@
     --map-mark-radius: 6px;
     --map-palette-center-radius: 2px;
     --map-mark-radius-max: 16px;
+    --map-highlight-radius: 20px;
+    --map-line-highlight: 3px;
     --map-cluster-radius: 12px;
     --map-cluster-radius-large: 18px;
     --map-label-size: 11px;

@@ -1,5 +1,5 @@
 /**
- * Plant Atlas Filters rail (`spec/v1.0.0/atlas.md#search-and-filter-building`):
+ * Plant Atlas Filters rail (`docs/site.md#atlas`):
  * composes the structured search/filter-picker combobox, removable active
  * filter chips with Clear all, and the Atlas disclosure-button filter tree
  * (Spatial, Reference palette, Species, Projects, Tags).

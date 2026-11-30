@@ -1,6 +1,6 @@
 /**
  * Plant Atlas structured search autocomplete and active filter chips
- * (`spec/v1.0.0/atlas.md#search-and-filter-building`).
+ * (`docs/site.md#atlas`).
  *
  * Pure, client-safe MiniSearch over the static `LibraryIndex`, shared by the
  * Atlas filter rail and unit/DOM tests (P1, P3, P4).
@@ -14,9 +14,15 @@ import {
 } from './atlas-query';
 import type { IndexFacet, IndexRecord, LibraryIndex } from './types';
 
-export type AutocompleteKind = 'species' | 'project' | 'region' | 'trait' | 'palette';
+export type AutocompleteKind = 'combined' | 'species' | 'project' | 'region' | 'trait' | 'palette';
+
+/** A region or trait value that a combined suggestion adds. */
+export type CombinedPart =
+  | { kind: 'region'; facetKey: 'geo.state' | 'geo.ecoregion'; value: string; label: string }
+  | { kind: 'trait'; facetKey: string; value: string; label: string };
 
 export type AutocompleteSuggestion =
+  | { kind: 'combined'; id: string; parts: CombinedPart[]; label: string; sublabel: string; active: boolean }
   | { kind: 'species'; id: string; key: string; label: string; sublabel?: string; active: boolean }
   | { kind: 'project'; id: string; key: string; label: string; sublabel?: string; active: boolean }
   | { kind: 'region'; id: string; facetKey: 'geo.state' | 'geo.ecoregion'; value: string; label: string; sublabel: string; active: boolean }
@@ -54,9 +60,10 @@ export interface AtlasSearcher {
   structuredById: ReadonlyMap<string, StructuredDoc>;
 }
 
-const GROUP_ORDER: readonly AutocompleteKind[] = ['species', 'project', 'region', 'trait', 'palette'];
+const GROUP_ORDER: readonly AutocompleteKind[] = ['combined', 'species', 'project', 'region', 'trait', 'palette'];
 
 const GROUP_LABELS: Record<AutocompleteKind, string> = {
+  combined: 'Combined filters',
   species: 'Species',
   project: 'Projects',
   region: 'Regions',
@@ -213,6 +220,7 @@ export function suggestAtlas(
   if (!term || limitPerGroup <= 0) return [];
 
   const buckets: Record<AutocompleteKind, AutocompleteSuggestion[]> = {
+    combined: [],
     species: [],
     project: [],
     region: [],
@@ -280,6 +288,9 @@ export function suggestAtlas(
     }
   }
 
+  const combined = combinedSuggestion(searcher, term, query);
+  if (combined) buckets.combined.push(combined);
+
   const lowerTerm = term.toLowerCase();
   const isExact = (item: AutocompleteSuggestion) =>
     item.label.toLowerCase() === lowerTerm ||
@@ -294,9 +305,90 @@ export function suggestAtlas(
     });
 }
 
+/** Words that join the parts of a combined query ("grasses in Washington") and name no filter. */
+const JOIN_WORDS = new Set(['in', 'of', 'for', 'on', 'at', 'the', 'and', 'with', 'from', 'near', 'used', 'plants', 'plant', 'projects', 'project', 'species', '&']);
+
+/** A word and its plain singular ("grasses" → "grass", "trees" → "tree"), for matching vocabulary labels. */
+function wordForms(word: string): string[] {
+  const forms = [word];
+  if (word.length > 4 && word.endsWith('es')) forms.push(word.slice(0, -2));
+  if (word.length > 3 && word.endsWith('s')) forms.push(word.slice(0, -1));
+  return forms;
+}
+
+/**
+ * The region or trait a run of words names: every word starts a word of its label, or is its code.
+ * A region wins over a trait of the same name ("Washington" is the State, not *Native to*), since
+ * a place in a combined query scopes the projects; otherwise the best-scored match.
+ */
+function resolveSpan(searcher: AtlasSearcher, words: string[]): StructuredDoc | undefined {
+  const tries = new Set([words.join(' '), words.map((w) => wordForms(w).at(-1)!).join(' ')]);
+  let best: StructuredDoc | undefined;
+  for (const text of tries) {
+    for (const hit of searcher.structured.search(text)) {
+      const doc = searcher.structuredById.get(String(hit.id));
+      if (!doc) continue;
+      const labelWords = doc.label.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      const code = doc.code.toLowerCase();
+      const covers = words.every((w) => wordForms(w).some((f) => f === code || labelWords.some((lw) => lw.startsWith(f))));
+      if (!covers) continue;
+      if (doc.kind === 'region') return doc;
+      best ??= doc;
+    }
+  }
+  return best;
+}
+
+/**
+ * One suggestion that applies several filters typed together, such as
+ * "grasses in Washington" (Form: Grass or grasslike, State: Washington).
+ * Join words are skipped; every other word must belong to a region or trait
+ * value, read left to right taking the longest run of words that names one.
+ * Undefined unless at least two distinct values are named.
+ */
+export function combinedSuggestion(searcher: AtlasSearcher, input: string, query: AtlasQuery): AutocompleteSuggestion | undefined {
+  const words = input.toLowerCase().split(/[\s,]+/).filter((w) => w && !JOIN_WORDS.has(w));
+  if (words.length < 2) return undefined;
+  const parts: CombinedPart[] = [];
+  let i = 0;
+  while (i < words.length) {
+    let found: { doc: StructuredDoc; len: number } | undefined;
+    for (let len = Math.min(4, words.length - i); len >= 1 && !found; len--) {
+      const doc = resolveSpan(searcher, words.slice(i, i + len));
+      if (doc) found = { doc, len };
+    }
+    if (!found) return undefined;
+    const { doc } = found;
+    if (!parts.some((p) => p.facetKey === doc.facetKey && p.value === doc.value)) {
+      parts.push(
+        doc.kind === 'region'
+          ? { kind: 'region', facetKey: doc.facetKey as 'geo.state' | 'geo.ecoregion', value: doc.value, label: doc.label }
+          : { kind: 'trait', facetKey: doc.facetKey, value: doc.value, label: doc.label },
+      );
+    }
+    i += found.len;
+  }
+  if (parts.length < 2) return undefined;
+  const sublabels = parts.map((p) => searcher.structuredById.get(`${p.kind}:${p.facetKey}:${p.value}`)?.sublabel ?? p.facetKey);
+  return {
+    kind: 'combined',
+    id: `suggest:combined:${parts.map((p) => `${p.facetKey}=${p.value}`).join('&')}`,
+    parts,
+    label: parts.map((p) => p.label).join(' · '),
+    sublabel: sublabels.join(' · '),
+    active: parts.every((p) => (query.filters[p.facetKey] ?? []).includes(p.value)),
+  };
+}
+
 /** Apply a structured autocomplete suggestion to an `AtlasQuery`. */
 export function applyAtlasSuggestion(query: AtlasQuery, suggestion: AutocompleteSuggestion): AtlasQuery {
   switch (suggestion.kind) {
+    case 'combined':
+      // Adds every part not already checked; picking it never unchecks one.
+      return suggestion.parts.reduce(
+        (q, p) => ((q.filters[p.facetKey] ?? []).includes(p.value) ? q : toggleAtlasFilter(q, p.facetKey, p.value)),
+        query,
+      );
     case 'species':
       return toggleAtlasSpecies(query, suggestion.key);
     case 'project':

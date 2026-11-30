@@ -9,6 +9,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { openAtStart, type TreeNode, type ValueNode } from '../../../../lib/filter-tree';
 import { Icon } from './Icon';
+import './filter-tree.css';
 
 /** A DOM id for a tree node or value. */
 export const idFor = (id: string) => `filter-${id.replace(/[^A-Za-z0-9_-]/g, '_')}`;

@@ -8,6 +8,10 @@
  * narrow screens, so axe checks the map's controls and the results panel as
  * a reader sees them. With plants in the results it switches on the use
  * choropleth, so its legend is checked too.
+ *
+ * The Atlas (`/`) is checked as each of its states shows: on narrow screens
+ * every screen (Map, Filters, and List with Projects and with Species), and
+ * on wide screens with the map's Overlays menu open too.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,6 +40,11 @@ async function checkMap(page: import('@playwright/test').Page, width: number, pa
     return 1;
   }
   const rendered = Number(await view.getAttribute('data-projects-rendered'));
+  // An Atlas query with no matching projects draws none, by design: the map stays so a spatial pick can be undone on it.
+  if ((await page.locator('.atlas').count()) > 0 && (await view.getAttribute('data-projects-drawn')) === '0') {
+    console.log(`${width}px /${path}: map drew no projects, as none match`);
+    return 0;
+  }
   if (!(rendered > 0)) {
     console.error(`${width}px /${path}: the map drew no project or palette marks`);
     return 1;
@@ -51,26 +60,60 @@ async function checkMap(page: import('@playwright/test').Page, width: number, pa
   return 0;
 }
 
+type Page = import('@playwright/test').Page;
+
+/** Axe on the page as it stands; returns the serious or critical violations. */
+async function axe(page: Page, label: string): Promise<number> {
+  await page.waitForTimeout(150);
+  const result = await new AxeBuilder({ page: page as never }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  for (const v of bad) {
+    console.error(`${label}: [${v.impact}] ${v.id} — ${v.help}`);
+    for (const n of v.nodes.slice(0, 5)) console.error(`    ${n.target.join(' ')}`);
+  }
+  const minor = result.violations.length - bad.length;
+  console.log(`${label}: ${bad.length ? `${bad.length} serious or critical` : 'ok'}${minor ? ` (${minor} minor)` : ''}`);
+  return bad.length;
+}
+
+/** The Atlas's other states: each narrow screen, or the Overlays menu on a wide one; and no sideways scroll. */
+async function atlasStates(page: Page, width: number, path: string): Promise<number> {
+  let n = 0;
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  if (overflow) {
+    console.error(`${width}px /${path}: the page scrolls sideways`);
+    n++;
+  }
+  const bar = page.getByRole('navigation', { name: 'Atlas screens' });
+  if (await bar.isVisible()) {
+    await bar.getByRole('button', { name: /^Filters/ }).click();
+    n += await axe(page, `${width}px /${path} [Filters screen]`);
+    await bar.getByRole('button', { name: /^List/ }).click();
+    n += await axe(page, `${width}px /${path} [List screen, Projects]`);
+    await page.getByRole('group', { name: 'Results list' }).getByRole('button', { name: /^Species/ }).click();
+    n += await axe(page, `${width}px /${path} [List screen, Species]`);
+  } else {
+    const overlays = page.getByRole('button', { name: 'Overlays' });
+    if (await overlays.count()) {
+      await overlays.click();
+      n += await axe(page, `${width}px /${path} [Overlays open]`);
+    }
+  }
+  return n;
+}
+
 const { server, url } = await serve(dist, config.site.base, 4500);
 const browser = await chromium.launch();
 let failures = 0;
 try {
-  for (const width of [1280, 360]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 } });
+  for (const [width, height] of [[1280, 800], [360, 740]]) {
+    const context = await browser.newContext({ viewport: { width, height } });
     for (const path of samplePages(dist)) {
       const page = await context.newPage();
       await page.goto(url + path, { waitUntil: 'networkidle' });
       if (path.startsWith('map/') || (await page.locator('.map-view').count()) > 0) failures += await checkMap(page, width, path);
-      await page.waitForTimeout(150);
-      const result = await new AxeBuilder({ page: page as never }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-      for (const v of bad) {
-        failures++;
-        console.error(`${width}px /${path}: [${v.impact}] ${v.id} — ${v.help}`);
-        for (const n of v.nodes.slice(0, 5)) console.error(`    ${n.target.join(' ')}`);
-      }
-      const minor = result.violations.length - bad.length;
-      console.log(`${width}px /${path}: ${bad.length ? `${bad.length} serious or critical` : 'ok'}${minor ? ` (${minor} minor)` : ''}`);
+      failures += await axe(page, `${width}px /${path}`);
+      if (await page.locator('.atlas').count()) failures += await atlasStates(page, width, path);
       await page.close();
     }
     await context.close();

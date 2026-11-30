@@ -83,7 +83,7 @@ export interface MapPosition {
 }
 
 /** The map position the query holds, if it holds a valid one. */
-export function mapPosition(query: Query): MapPosition | undefined {
+export function mapPosition(query: Pick<Query, 'extra'>): MapPosition | undefined {
   const c = query.extra.center?.split(',').map(Number);
   const zoom = Number(query.extra.zoom);
   if (!c || c.length !== 2 || !c.every(Number.isFinite) || query.extra.zoom === undefined || !Number.isFinite(zoom)) return undefined;
@@ -93,7 +93,7 @@ export function mapPosition(query: Query): MapPosition | undefined {
 }
 
 /** The query with the map at this position, rounded to what a URL needs (about 10 m, a hundredth of a zoom level). */
-export function withMapPosition(query: Query, pos: MapPosition): Query {
+export function withMapPosition<Q extends Pick<Query, 'extra'>>(query: Q, pos: MapPosition): Q {
   const r = (n: number, d: number) => String(Number(n.toFixed(d)));
   return { ...query, extra: { ...query.extra, center: `${r(pos.center[0], 4)},${r(pos.center[1], 4)}`, zoom: r(pos.zoom, 2) } };
 }

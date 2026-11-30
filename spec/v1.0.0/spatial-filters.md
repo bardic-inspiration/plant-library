@@ -1,5 +1,5 @@
 ---
-depends: [atlas]
+depends: []
 ---
 
 # Spatial filters
@@ -107,7 +107,7 @@ basins):
   ray-casting check (`pointInPolygon(lon, lat, ring)`) with a bounding-box
   fast reject, shared by `queryAtlas`, facet counts, and tests. Projects whose
   `location` lies inside or on the boundary of the polygon pass; plants pass
-  through their projects ([atlas.md](atlas.md#coupled-query-model)).
+  through their projects ([docs/site.md](../../docs/site.md#atlas)).
 - **URL encoding:** `area=<lon1>,<lat1>;<lon2>,<lat2>;...` with coordinates
   rounded to 4 decimal places (~10 m), omitting the repeated closing vertex.
   Malformed rings (`< 3` vertices, non-finite numbers, out-of-range

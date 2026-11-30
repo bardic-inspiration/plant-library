@@ -148,6 +148,7 @@ function cardFor(b: BuiltEntry): Record<string, unknown> {
       status: d.status,
       completed: d.completed,
       sizeAcres: d.sizeAcres,
+      ...(d.client ? { client: d.client } : {}),
       plantCount: dv.plants.taxa + dv.plants.unsourced,
       quantities: plantQuantities(d),
     };

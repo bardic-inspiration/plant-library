@@ -1,5 +1,5 @@
 /**
- * Plant Atlas coupled relational query engine (`spec/v1.0.0/atlas.md`).
+ * Plant Atlas coupled relational query engine (`docs/site.md#atlas`).
  *
  * Pure, client-safe functions over the static `LibraryIndex`, shared by the
  * Atlas island, map layers, and unit tests (P1, P3). Evaluates Projects and
@@ -183,6 +183,11 @@ function projectSpeciesKeys(project: IndexRecord): string[] {
   const keys = Object.keys(q);
   if (keys.length) return keys;
   return project.facets['project.usesPlant'] ?? [];
+}
+
+/** Keys of the projects among `rows` whose plant lists ref `speciesKey` (the map highlight for a hovered Species row). */
+export function projectsListing(rows: readonly AtlasProjectRow[], speciesKey: string): string[] {
+  return rows.filter((r) => projectSpeciesKeys(r.record).includes(speciesKey)).map((r) => r.record.key);
 }
 
 type FilterEntry = [string, string[]];

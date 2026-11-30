@@ -1,6 +1,6 @@
 /**
  * The Library and Atlas filter trees (docs/site.md "Filter tree",
- * spec/v1.0.0/atlas.md "Search and filter-building"). Pure, so the UI
+ * docs/site.md, Atlas). Pure, so the UI
  * only renders the tree and keeps which nodes are open.
  */
 import type { AtlasQuery } from './atlas-query';
@@ -97,7 +97,7 @@ export function filterTree(facets: IndexFacet[], query: Query, counts: Counts): 
 }
 
 /**
- * The Plant Atlas filter tree (`spec/v1.0.0/atlas.md#search-and-filter-building`):
+ * The Plant Atlas filter tree (`docs/site.md#atlas`):
  * disclosure-button tree grouped into Spatial, Reference palette (slot for A5),
  * Species, Projects, and Tags, with no top-level Type checkboxes and no redundant
  * `Used in` / `Uses plant` cross-filter groups.

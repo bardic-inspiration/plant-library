@@ -1,5 +1,5 @@
 ---
-depends: [atlas, palettes]
+depends: [palettes]
 ---
 
 # Detail modals and standalone pages
