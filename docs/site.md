@@ -82,6 +82,20 @@ no footer and no page scroll (`app` on `Base.astro`).
   in the Species panel, beneath the used ones, at `0 projects · 0 plants`.
   Values in a facet are ORed, facets ANDed, and a missing value never
   matches. Unsourced names never count.
+- **Drawn area** (`area`, `lib/spatial.ts`, D74): one polygon, held as
+  `area=<lon>,<lat>;<lon>,<lat>;...` with each coordinate rounded to 4
+  decimals (about 10 m) and no repeated closing vertex; a rectangle is its
+  four corners. A project passes when its location lies inside the polygon
+  or on its boundary (`pointInPolygon`: a bounding-box reject, then the
+  even-odd ray-casting rule, so a self-crossing polygon's doubly-wound
+  parts are outside); a project with no location never does, and plants
+  pass through their projects. The area ANDs with `geo.*` and every other
+  filter, and the facet counts follow it. A ring with fewer than 3 or more
+  than 64 vertices, a coordinate that isn't a number or is out of range, or
+  no area at all is dropped on parse, as is any `area` that doesn't parse.
+  A legacy v1 `bbox=w,s,e,n` becomes the equivalent rectangle when no
+  `area` is given and is never kept itself. Drawing and showing the area on
+  the map is A2's next slice.
 - **Search and filters** (`lib/atlas-search.ts`, D72): one combobox above
   the tree suggests, grouped, **Combined filters**, **Species**,
   **Projects**, **Regions**, **Traits & Types**, and **Standard palettes**.
@@ -121,9 +135,10 @@ no footer and no page scroll (`app` on `Base.astro`).
 - **URL state:** `parseAtlasQuery` and `serializeAtlasQuery`, canonical
   (keys and values sorted, defaults left out): `q`, `species`, `match`,
   `plant.*`, `project.*`, `tag.*`, `geo.state`, `geo.ecoregion`,
-  `sortProjects`, `sortSpecies`, `overlays` (the overlays switched on),
-  `center`, and `zoom`; other parameters (`area`, `palette…`, `map`,
-  `detail`) pass through for the milestones that read them. A filter, a
+  `sortProjects`, `sortSpecies`, `area` (canonical, from `bbox` too),
+  `overlays` (the overlays switched on), `center`, and `zoom`; other
+  parameters (`palette…`, `map`, `detail`) pass through for the milestones
+  that read them. A filter, a
   chip, a sort, or a suggestion pushes a history entry; search text, the
   camera, and overlays replace it; Back and Forward restore the query.
 - **Without JavaScript** the page lists every project and every used
@@ -595,7 +610,7 @@ a fixture (`meta.fixture: true`), as every prototype plant is
 ## Where the rules live
 
 `config/types.json` (facets, sorts, search fields), `lib/facets.ts`,
-`lib/filter.ts`, `lib/filter-tree.ts`, `lib/map-data.ts`, `lib/compat-text.ts`, `lib/workspace.ts`, `lib/export.ts`, `lib/cutsheet.ts`, `lib/build-data.ts`, `site/src/islands/Library.tsx`, `site/src/islands/Workspace.tsx`, `site/src/islands/Print.tsx`, `site/src/islands/Contribute.tsx`, `site/src/islands/Compare.tsx`, `lib/compare.ts`,
+`lib/filter.ts`, `lib/atlas-query.ts`, `lib/atlas-search.ts`, `lib/spatial.ts`, `lib/filter-tree.ts`, `lib/map-data.ts`, `lib/compat-text.ts`, `lib/workspace.ts`, `lib/export.ts`, `lib/cutsheet.ts`, `lib/build-data.ts`, `site/src/islands/Library.tsx`, `site/src/islands/Workspace.tsx`, `site/src/islands/Print.tsx`, `site/src/islands/Contribute.tsx`, `site/src/islands/Compare.tsx`, `lib/compare.ts`,
 `site/src/pages/`, and the shared components in
 `site/src/components/ui/`, which both the pages and the island render.
 

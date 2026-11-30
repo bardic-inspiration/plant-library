@@ -6,6 +6,7 @@
  * Species simultaneously from one query so every filter updates both panels
  * and the map in lockstep.
  */
+import { bboxToArea, parseArea, projectInArea, serializeArea } from './spatial';
 import type { IndexFacet, IndexRecord, LibraryIndex } from './types';
 
 export type AtlasMatchMode = 'any' | 'all';
@@ -58,7 +59,7 @@ export interface AtlasSpeciesRow {
 export interface AtlasQueryOptions {
   /** Record keys matched by client-side search when `q` is non-empty, or `null`/omitted when no search text. */
   searchHits?: readonly string[] | null;
-  /** Extension predicate for project-level filters built in later milestones (A2 drawn area, A5 reference palette). */
+  /** Extension predicate for project-level filters built in later milestones (A5 reference palette); the drawn area (`area`) is built in. */
   projectPredicate?: (project: IndexRecord) => boolean;
   /** Optional score hook for `sortProjects === 'paletteMatch'` (A5). */
   projectScore?: (project: IndexRecord) => number | undefined;
@@ -113,6 +114,17 @@ export function parseAtlasQuery(search: string | URLSearchParams): AtlasQuery {
     } else {
       out.extra[k] = v;
     }
+  }
+  // Drawn area (`area`): kept canonical, a malformed ring silently dropped. A legacy v1 `bbox`
+  // becomes the equivalent rectangle when no `area` is given, and is never kept itself.
+  const area = parseArea(out.extra.area);
+  const legacy = out.extra.bbox;
+  delete out.extra.area;
+  delete out.extra.bbox;
+  if (area) out.extra.area = serializeArea(area);
+  else if (legacy) {
+    const fromBbox = bboxToArea(legacy);
+    if (fromBbox) out.extra.area = fromBbox;
   }
   return out;
 }
@@ -360,10 +372,15 @@ function evaluateCore(
 
   const plantByKey = new Map(allPlants.map((p) => [p.key, p]));
   const projectByKey = new Map(allProjects.map((p) => [p.key, p]));
+  // Drawn area (`lib/spatial.ts`): ANDs with `geo.*` and every other project filter.
+  const areaRing = parseArea(query.extra.area);
 
-  // 1 & 2. Base projects passing spatial, project, and extension predicates.
+  // 1 & 2. Base projects passing spatial, project, drawn-area, and extension predicates.
   const pBase = allProjects.filter(
-    (p) => meetsFilters(p, projectFilters) && (!options.projectPredicate || options.projectPredicate(p)),
+    (p) =>
+      meetsFilters(p, projectFilters) &&
+      (!areaRing || projectInArea(p.card, areaRing)) &&
+      (!options.projectPredicate || options.projectPredicate(p)),
   );
 
   // 3. Base species passing plant facets and explicit `species` selection.

@@ -84,9 +84,8 @@ basins):
     double-clicking or pressing Enter also closes it.
   - Backspace removes the last placed vertex; Escape cancels without changing
     active filters.
-  - Self-intersecting polygons are either prevented on vertex placement or
-    handled consistently by the even-odd ray-casting rule (documented and
-    tested in `lib/spatial.ts`).
+  - Self-intersecting polygons are allowed and handled by the even-odd
+    ray-casting rule (D74).
 - **Drawing a rectangle:** click-and-drag draws an axis-aligned rectangle
   stored as its four corner vertices in `area` (same representation as any
   polygon, so one code path handles both).
@@ -103,17 +102,10 @@ basins):
 - **Cardinality in v1.0.0:** one active drawn area at a time. Starting a new
   draw replaces the existing drawn area upon completion (cancelling keeps the
   existing one).
-- **Point-in-polygon filtering (`lib/spatial.ts`):** pure TypeScript
-  ray-casting check (`pointInPolygon(lon, lat, ring)`) with a bounding-box
-  fast reject, shared by `queryAtlas`, facet counts, and tests. Projects whose
-  `location` lies inside or on the boundary of the polygon pass; plants pass
-  through their projects ([docs/site.md](../../docs/site.md#atlas)).
-- **URL encoding:** `area=<lon1>,<lat1>;<lon2>,<lat2>;...` with coordinates
-  rounded to 4 decimal places (~10 m), omitting the repeated closing vertex.
-  Malformed rings (`< 3` vertices, non-finite numbers, out-of-range
-  coordinates) are silently dropped on parse. Legacy `bbox=w,s,e,n` URLs from
-  v1 parse cleanly into the equivalent 4-corner `area` rectangle
-  ([migration.md](migration.md#query-parameter-compatibility)).
+- **Filtering and URL encoding** are built: point-in-polygon filtering,
+  the `area` parameter, and legacy `bbox` conversion are in
+  [docs/site.md](../../docs/site.md#atlas) (D74). What remains here is
+  drawing, showing, and clearing the area on the map and in the rail.
 
 ## Cases
 
@@ -135,9 +127,6 @@ basins):
 
 ## Done when
 
-- `lib/spatial.ts` has unit tests for point-in-polygon (convex, concave,
-  diagonal, boundary edge, bounding-box miss), `area` parse/serialize
-  round-trips, malformed input rejection, and legacy `bbox` conversion.
 - Playwright E2E tests verify picking a state on the map, picking an ecoregion
   from the filter rail, drawing a polygon/rectangle on the map, using the
   keyboard frame-to-area action, and confirming pan/zoom leaves results
