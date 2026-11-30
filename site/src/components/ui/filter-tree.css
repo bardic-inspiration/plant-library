@@ -1,0 +1,130 @@
+/* The filter tree (lib/filter-tree.ts), its chips, and link buttons: shared by the Library and the Atlas. */
+@layer components {
+  .tree,
+  .tree-children,
+  .tree-values {
+    margin: var(--none);
+    padding: var(--none);
+    list-style: none;
+  }
+
+  .tree-children,
+  .tree-values {
+    padding-inline-start: var(--space-sm);
+  }
+
+  .tree-children[hidden],
+  .tree-values[hidden] {
+    display: none;
+  }
+
+  .tree-node {
+    border-block-start: var(--border-faint);
+  }
+
+  .tree-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-block-size: var(--hit-size);
+  }
+
+  .tree-row label {
+    flex: 1;
+    min-inline-size: var(--none);
+  }
+
+  .tree-row input,
+  .tree-value input {
+    inline-size: var(--icon-size);
+    block-size: var(--icon-size);
+    accent-color: var(--text);
+  }
+
+  .tree-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xxs);
+    min-block-size: var(--hit-size);
+    min-inline-size: var(--hit-size);
+    padding: var(--none);
+    border: var(--none);
+    background: transparent;
+    font-weight: var(--weight-body);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .tree-node > .tree-toggle {
+    inline-size: 100%;
+  }
+
+  .tree-toggle .icon {
+    flex: none;
+    transform: rotate(-0.25turn);
+    transition: transform var(--duration-fast);
+  }
+
+  .tree-toggle[aria-expanded="true"] .icon {
+    transform: none;
+  }
+
+  /* First-order nodes (the types and the Tags) read as labels; everything nested is body weight. */
+  .tree-type {
+    border-block-start: var(--border);
+  }
+
+  .tree-type > .tree-toggle,
+  .tree-type > .tree-row label,
+  .tree-type > .tree-row .tree-toggle {
+    font-size: var(--size-label);
+    font-weight: var(--weight-strong);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .facet-active {
+    color: var(--text-muted);
+    font-size: var(--size-small);
+  }
+
+  .tree-values {
+    padding-block-end: var(--space-xs);
+  }
+
+  .tree-value {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-block-size: var(--hit-size);
+    font-size: var(--size-small);
+  }
+
+  .tree-value.empty {
+    color: var(--text-muted);
+  }
+
+  .count {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xxs);
+    min-block-size: var(--hit-size);
+    padding-inline: var(--space-sm);
+    border: var(--border);
+    background: var(--bg-selected);
+    cursor: pointer;
+  }
+
+  .link-button {
+    min-block-size: var(--hit-size);
+    border: var(--none);
+    background: transparent;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}

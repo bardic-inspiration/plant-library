@@ -2,8 +2,9 @@
 
 ## Purpose
 
-The static site: look plants up by name or criteria, read a plant, and
-follow links between entries (P4, P7, P10).
+The static site: the Plant Atlas, where what was planted where is read
+across every project at once, and the pages of each plant, project, and
+palette, linked to each other (P4, P7, P10).
 
 ## Behavior
 
@@ -11,8 +12,8 @@ follow links between entries (P4, P7, P10).
 
 | Route | Content |
 |---|---|
-| `/` | The Library list view |
-| `/map/` | The Library map view |
+| `/` | The Plant Atlas: filters, map, and the Projects and Species panels |
+| `/map/` | The v1 Library map view, until A6 redirects it to `/` |
 | `/plant/<id>/` | Plant detail page |
 | `/project/<id>/` | Project detail page |
 | `/palette/<id>/` | Palette detail page |
@@ -24,7 +25,7 @@ follow links between entries (P4, P7, P10).
 | `/styleguide/` | Every component state; not in navigation |
 | `/404.html` | Not found |
 
-The top bar lists Library, Map, Workspace, Contribute, and About.
+The top bar lists Library (the Atlas at `/`), Map, Workspace, Contribute, and About, until A6 streamlines it.
 
 ### Index
 
@@ -40,11 +41,115 @@ with their card fields. Full entries
 of every type are at
 `site/public/data/<type>/<id>.json`, for later exports and the workspace.
 
-### List view
+### Atlas
 
-`site/src/islands/Library.tsx` loads the index once (revalidating) and
-filters in memory. The page also renders every entry statically, so without
-JavaScript it is a full list; the island hides that list once it loads.
+`/` is the Plant Atlas (`site/src/islands/Atlas.tsx`): one island that
+loads the index once and evaluates Projects and Species together from one
+query, so every filter updates both panels and the map in lockstep (P3).
+The page is a frame the height of the window under a compact top bar, with
+no footer and no page scroll (`app` on `Base.astro`).
+
+- **Layout from 64rem:** three panes. The **Filters** rail on the left
+  (`--atlas-filters-width`, its own scroll) holds the search, the active
+  chips with *Clear all*, and the filter tree; *Hide filters* collapses it
+  to a slim *Filters* tab, with the active filter count, that opens it
+  again. The **map** fills the center (at least `--atlas-map-min`). The
+  right rail (`--atlas-results-width`) holds the **Projects** panel over
+  the **Species** panel, both always shown, each with a sticky header (its
+  label, its live count, a sort, and a height toggle) and its own scroll.
+  The toggle expands its panel over the rail, leaving the other its header;
+  pressing it again shares the rail evenly.
+- **Layout below 64rem:** the same parts are three full-height screens,
+  **Filters**, **Map**, and **List**, switched by a bottom bar (each target
+  at least `--hit-size`). The Filters tab carries the active filter count,
+  the List tab the project and species counts. The Filters screen ends in a
+  sticky bar with the live counts ("16 projects · 30 species") and buttons
+  to the Map and List screens. The List screen's sticky switcher shows
+  **Projects (n)** or **Species (n)**. The map opens on the Map screen.
+  A hidden screen is only hidden (`visibility`), so switching never resets
+  filters, a list's scroll, or the camera.
+- **Opening state:** every project drawn on the map, framed to the three
+  states, with no filters; the Projects panel lists every project by name,
+  and the Species panel every species used on a project, most used first.
+- **The query** (`lib/atlas-query.ts`, D71): spatial filters (`geo.state`,
+  `geo.ecoregion`) and project facets narrow the projects; plant facets and
+  explicit species narrow the species. Without a plant filter, the species
+  are those the projects list, each with its projects and total quantity
+  over them. With one, a project passes when it lists a matching species
+  (with several explicit species and *Match all*, every one), each project
+  carries its matched species and quantity, and the species' figures count
+  only the passing projects; matching species no passing project lists stay
+  in the Species panel, beneath the used ones, at `0 projects · 0 plants`.
+  Values in a facet are ORed, facets ANDed, and a missing value never
+  matches. Unsourced names never count.
+- **Search and filters** (`lib/atlas-search.ts`, D72): one combobox above
+  the tree suggests, grouped, **Combined filters**, **Species**,
+  **Projects**, **Regions**, **Traits & Types**, and **Standard palettes**.
+  A species adds `species=<key>`; a region or trait checks its value; a
+  project sets `detail` for A4's modal. A combined suggestion reads several
+  filters typed together, so "grasses in Washington" is one pick that
+  checks Form: Grass or grasslike and State: Washington (`combinedSuggestion`,
+  D73). Enter without a suggestion searches all text (`q`), narrowing
+  species, projects, or both by what it matches, shown as a `Search:`
+  chip. The tree has Spatial (State, Ecoregion, and a slot for A2's drawn
+  area), Reference palette (a slot for A5), Species, Projects, and Tags,
+  each value with the count checking it would give: projects for spatial
+  and project facets, used species for plant facets.
+- **Rows** carry facts only. A project row: its name (linking its page
+  until A4's modal), its type with the type's accent dot (hollow when
+  proposed), its place, client when there is one, and size in acres, and,
+  with a plant filter, its matched species and their quantity ("3 matched ·
+  2,210 plants"). Sorts: Name A–Z (default), Matching quantity (with a
+  plant filter), Size, Completed year, and Plant taxa count. A species row:
+  its common name and styled botanical name (linking its page), its form
+  badge, and its projects and plants over the Projects panel. Sorts: Most
+  projects (default; ties by quantity, then name), Total quantity,
+  Botanical name, Common name, and Height. Each panel draws its first 100
+  rows, then *Show all*. With no matching projects the Projects panel says
+  so with *Clear filters*, and the map stays.
+- **Map** (`MapView` with `fill`): the Projects panel's located projects,
+  clustered, colored by type, hollow when proposed, and with a plant filter
+  sized by matched quantity (`atlasMapResults` in `lib/map-data.ts`).
+  Hovering or focusing a project row rings its project; a species row rings
+  every passing project that lists it (`projectsListing`); a pointer on a
+  project mark highlights its row. A project mark opens a concise popover
+  (name, type, place, *Open details*). The layer list and legends float
+  over the map behind an *Overlays* button.
+- **Spatial scope is explicit:** panning and zooming write `center` and
+  `zoom` to the URL and change nothing else; only a filter changes the
+  results.
+- **URL state:** `parseAtlasQuery` and `serializeAtlasQuery`, canonical
+  (keys and values sorted, defaults left out): `q`, `species`, `match`,
+  `plant.*`, `project.*`, `tag.*`, `geo.state`, `geo.ecoregion`,
+  `sortProjects`, `sortSpecies`, `overlays` (the overlays switched on),
+  `center`, and `zoom`; other parameters (`area`, `palette…`, `map`,
+  `detail`) pass through for the milestones that read them. A filter, a
+  chip, a sort, or a suggestion pushes a history entry; search text, the
+  camera, and overlays replace it; Back and Forward restore the query.
+- **Without JavaScript** the page lists every project and every used
+  species, linking their pages, with a note that the map and filters need
+  JavaScript. **Without WebGL** the filters and both panels work as ever,
+  and the map pane says the map can't be drawn and that State and Ecoregion
+  still filter by place.
+
+`npm run e2e` (`scripts/e2e.ts`) walks the built site at 1280×800 and
+360×740: Flagship Task 1 (search "vine maple", pick it) and Task 2 (search
+"grasses in Washington", pick the combined suggestion) must each finish in
+at most three interactions from a cold load (on a phone, the Filters tab
+counts as one), with the panel counts and the projects drawn equal to
+`queryAtlas` for the same query; and a pan and zoom must change only
+`center` and `zoom`, leaving both panels' rows and counts as they were.
+`npm run a11y` checks the Atlas opening, filtered, searched, and
+zero-project states at 1280×800 (and with Overlays open) and 360×740 (each
+of Map, Filters, and List with Projects and with Species), and that no page
+scrolls sideways.
+
+### Library (v1)
+
+`site/src/islands/Library.tsx`, the v1 Library, now serves only `/map/`
+until A6 retires it; its list view at `/` gave way to the Atlas. The
+sections below describe it as it stands. It loads the index once
+(revalidating) and filters in memory.
 
 - **Search:** MiniSearch, prefix and light fuzzy matching, all terms
   required. Botanical name, common names, synonyms, and trade name weigh
@@ -111,7 +216,8 @@ JavaScript it is a full list; the island hides that list once it loads.
   parameters are kept, so the map's `center` and `zoom` survive the list
   view. Checking a value pushes a history entry; typing replaces it.
 - **View switch:** List and Map, beside the count, link the same query
-  string to `/` and `/map/` (`viewUrl`).
+  string to `/` (now the Atlas, which reads the facet parameters it shares)
+  and `/map/` (`viewUrl`).
 - **Layout:** the tree is a sidebar from 64rem; below that it sits closed
   behind a Filters button. Every page keeps the scrollbar's room
   (`scrollbar-gutter: stable` on `html`), so the sidebar doesn't shift as
@@ -457,8 +563,9 @@ workspace, and the tests (D57).
   plants on the list; `?plants=plant/a,…` prints those plants' (a plant
   page's *Print cut sheet*); and `?sheets=1` with the Library's query
   prints the cut sheets of its results' plants, in its order (the
-  Library's *Print cut sheets*, shown in the list view when the results
-  hold a plant). A cut sheet (`lib/cutsheet.ts`) gives the names, family,
+  Library's *Print cut sheets*, which the list view showed when the results
+  held a plant; with the list view gone, A6 links it from the Atlas
+  results). A cut sheet (`lib/cutsheet.ts`) gives the names, family,
   form, summary, the pinned image (else the first) with its credit and
   license, the traits as text in the plant page's groups, and every
   citation. At most `MAX_SHEETS` (100) are fetched; past that the page

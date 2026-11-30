@@ -1,5 +1,5 @@
 ---
-depends: [atlas]
+depends: []
 ---
 
 # Palettes as comparison references

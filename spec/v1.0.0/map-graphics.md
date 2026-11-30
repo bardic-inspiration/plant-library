@@ -1,5 +1,5 @@
 ---
-depends: [atlas, spatial-filters]
+depends: [spatial-filters]
 ---
 
 # Map graphics and halftone dot density
@@ -18,7 +18,7 @@ entirely from the site's CSS tokens and static GeoJSON layers (P4, P9, P10).
 ### Display mode switch
 
 Because both Projects and Species panels are visible simultaneously
-([atlas.md](atlas.md#desktop-layout)), the map's graphic representation is an
+([docs/site.md](../../docs/site.md#atlas)), the map's graphic representation is an
 explicit control on the map toolbar rather than tied to a panel switch:
 
 - **`Pins`** (`map=pins`, default on opening): discrete project points,

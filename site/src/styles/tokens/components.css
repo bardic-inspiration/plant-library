@@ -30,6 +30,14 @@
     --sheet-max: 60vh;
     --z-sheet: 10;
     --atlas-dropdown-max: 22rem;
+    /* The Atlas frame (docs/site.md, Atlas): the window's height, its compact top bar, and its three panes from 64rem. */
+    --atlas-frame-height: 100dvh;
+    --atlas-header-height: 2.75rem;
+    --atlas-filters-width: 19rem;
+    --atlas-map-min: 26rem;
+    --atlas-results-width: 24rem;
+    --atlas-type-dot: 0.625rem;
+    --atlas-sort-max: 11rem;
     --z-dropdown: 20;
     /* Breakpoints (for reference): narrow below 48rem, wide from 64rem. */
     --bp-narrow: 48rem;

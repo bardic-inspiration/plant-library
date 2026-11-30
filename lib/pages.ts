@@ -6,7 +6,8 @@ import { PRINT_SHEETS } from './export';
 
 export function samplePages(dist: string): string[] {
   // The map view with plants and a selected region: the use choropleth and what gets planted there.
-  const pages = ['', 'map/', 'map/?plant.form=shrub&project.state=WA', 'about/', 'styleguide/', '?plant.form=shrub&q=a'];
+  // The Atlas: opening state, a filtered state (Flagship Task 2), free-text search, and zero matching projects.
+  const pages = ['', '?geo.state=WA&plant.form=graminoid', '?q=fern', '?geo.state=WA&plant.form=vine&project.projectType=civic', 'map/', 'map/?plant.form=shrub&project.state=WA', 'about/', 'styleguide/'];
   for (const type of ['plant', 'project', 'palette']) {
     const dir = join(dist, type);
     if (!existsSync(dir)) continue;

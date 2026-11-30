@@ -1,4 +1,4 @@
-// Atlas filter tree structure (spec/v1.0.0/atlas.md#search-and-filter-building, #98).
+// Atlas filter tree structure (docs/site.md#atlas, #98).
 import { describe, expect, it } from 'vitest';
 import { atlasFacetCounts, emptyAtlasQuery, parseAtlasQuery } from '../lib/atlas-query';
 import { atlasFilterTree, openAtStart, type TreeNode } from '../lib/filter-tree';

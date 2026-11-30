@@ -34,7 +34,7 @@ rules, and `main` is always complete (P1, P8, P11).
 - **`validate.yml`** on every PR: the lane check, then the lane's checks
   (`validate` with the attribution staleness check, `build`, a job summary
   of changed entries with their key facts, `check`, `test`). A PR labelled
-  `milestone` also runs `a11y`.
+  `milestone` also runs `a11y` and `e2e`.
 - **`deploy.yml`** on merge to `main`: cut the basemap extract (weekly,
   cached; a failed cut is a warning, D42), build, check the built site's links,
   and keep `site/dist` as the `site` artifact for 30 days. A second job

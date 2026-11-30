@@ -190,6 +190,12 @@ overlay can be picked anywhere inside its regions. They take
 own source and layers (`bbox`, `BOX_LAYERS`, over the overlays and under
 the projects). What a pick does is in [site.md](site.md#map-view).
 
+The Atlas rings the projects a hovered row points at with a layer of its
+own over every mark (`highlight`, `HIGHLIGHT_LAYERS`), unclustered, so a
+project inside a cluster still shows; it takes `--map-highlight`,
+`--map-highlight-radius`, and `--map-line-highlight`
+([site.md](site.md#atlas)).
+
 Overlay colors are the `--map-overlay-*` tokens: seven pale tints of the
 accent hues for region fills, on which map labels hold 4.5:1, and the
 outline, county, and state line colors and widths.

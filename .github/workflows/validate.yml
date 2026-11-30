@@ -51,9 +51,10 @@ jobs:
         if: contains(steps.lane.outputs.checks, 'test')
         run: npm test
 
-      # The milestone-closing PR carries the `milestone` label and runs the accessibility check.
-      - name: Accessibility
+      # The milestone-closing PR carries the `milestone` label and runs the accessibility check and the Atlas walkthroughs.
+      - name: Accessibility and walkthroughs
         if: contains(github.event.pull_request.labels.*.name, 'milestone')
         run: |
           npx playwright install --with-deps chromium
           npm run a11y
+          npm run e2e

@@ -1,5 +1,6 @@
 /** What the map draws, from the index records. Client-safe. */
 import { inBox, locatedIn, matches, type Bounds } from './filter';
+import type { AtlasResult } from './atlas-query';
 import type { IndexRecord } from './types';
 
 export interface ProjectFeature {
@@ -116,6 +117,32 @@ export function paletteFeatures(records: IndexRecord[], drawn?: MapResults): { t
 }
 
 export type { Bounds };
+
+/**
+ * What the Atlas map draws for a query's result (docs/site.md#atlas): the
+ * Projects panel's projects that have a location. With plant filters or
+ * search active, each is sized by its matched quantity, as the v1 map sized
+ * projects by the matching plants they list.
+ */
+export function atlasMapResults(result: Pick<AtlasResult, 'projects' | 'plantFilterActive'>): MapResults {
+  const projects = new Map<string, { quantity?: number }>();
+  for (const row of result.projects) {
+    if (!row.record.card.location) continue;
+    projects.set(row.record.key, result.plantFilterActive ? { quantity: row.matchedQuantity } : {});
+  }
+  return { projects, plantProjects: new Map(), palettes: new Set() };
+}
+
+/** The projects to highlight on the map, as points (unclustered, so a highlighted project shows inside a cluster too). */
+export function highlightFeatures(records: readonly IndexRecord[], keys: readonly string[]): { type: 'FeatureCollection'; features: { type: 'Feature'; geometry: { type: 'Point'; coordinates: [number, number] }; properties: { key: string } }[] } {
+  const want = new Set(keys);
+  const features = [];
+  for (const r of records) {
+    const loc = r.card.location as [number, number] | undefined;
+    if (r.type === 'project' && loc && want.has(r.key)) features.push({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: loc }, properties: { key: r.key } });
+  }
+  return { type: 'FeatureCollection', features };
+}
 
 /**
  * What the small map on a detail page draws: a project's own point, or the

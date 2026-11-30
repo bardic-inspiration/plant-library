@@ -13,7 +13,7 @@ import {
 import type { IndexRecord, LibraryIndex } from '../lib/types';
 import { FIXTURES } from './helpers';
 
-/** A1 pilot: coupled Projects + Species query engine and Atlas URL state (spec/v1.0.0/atlas.md, #97). */
+/** A1 pilot: coupled Projects + Species query engine and Atlas URL state (docs/site.md#atlas, #97). */
 
 const data = buildData({ dataRoot: FIXTURES });
 const index = data.index;

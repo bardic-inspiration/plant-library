@@ -9,8 +9,10 @@ interface Props {
   title?: string;
   description?: string;
   current?: 'library' | 'map' | 'workspace' | 'contribute' | 'about';
+  /** The Atlas frame: the page fills the window under the top bar, with no footer; `main` scrolls only for the no-JS list. */
+  app?: boolean;
 }
-const { title, description = site.description, current } = Astro.props;
+const { title, description = site.description, current, app = false } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE_TITLE}` : SITE_TITLE;
 const { fixtureData, entries } = buildData().library;
 // Prototype plants in content/ are fixtures too (docs/sources.md, Data stages).
@@ -35,7 +37,7 @@ const nav = [
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
     <slot name="head" />
   </head>
-  <body>
+  <body class:list={{ app }}>
     <a class="skip-link" href="#main">Skip to content</a>
     {fixtureData && (
       <p class="fixture-banner" role="note">
@@ -62,12 +64,12 @@ const nav = [
     <main id="main" tabindex="-1">
       <slot />
     </main>
-    <footer class="site-footer">
+    {!app && <footer class="site-footer">
       <p>
         A prototype. Plant facts cite their sources; see <a href={url('about/')}>About</a> for
         sources, licenses, and attribution.
       </p>
-    </footer>
+    </footer>}
   </body>
 </html>
 
@@ -144,6 +146,38 @@ const nav = [
 
   main:focus {
     outline: none;
+  }
+
+  /* The Atlas frame: header and banners at their height, main filling the rest of the window. */
+  .app {
+    display: flex;
+    flex-direction: column;
+    block-size: var(--atlas-frame-height);
+    overflow: hidden;
+  }
+
+  .app main {
+    flex: 1;
+    min-block-size: 0;
+    max-inline-size: none;
+    inline-size: var(--full);
+    padding: var(--none);
+    overflow-y: auto;
+  }
+
+  .app .site-header {
+    min-block-size: var(--atlas-header-height);
+    padding-block: var(--none);
+  }
+
+  @media (max-width: 47.99rem) {
+    .app .site-header {
+      padding-inline: var(--space-md);
+    }
+
+    .app nav ul {
+      gap: var(--none) var(--space-md);
+    }
   }
 
   .site-footer {

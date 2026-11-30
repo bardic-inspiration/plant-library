@@ -65,6 +65,10 @@ export const NATIVE_SOURCE = 'native-range';
 export const NATIVE_LAYERS = ['native-range-fill', 'native-range-line'] as const;
 
 /** The box-select filter's box, drawn over the overlays. */
+/** Projects a hovered Atlas row points at: a ring over every project mark, unclustered. */
+export const HIGHLIGHT_SOURCE = 'highlight';
+export const HIGHLIGHT_LAYERS = ['project-highlight'] as const;
+
 export const BOX_SOURCE = 'bbox';
 export const BOX_LAYERS = ['bbox-fill', 'bbox-line'] as const;
 
@@ -169,6 +173,20 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
     { id: BOX_LAYERS[0], type: 'fill', source: BOX_SOURCE, paint: { 'fill-color': t.color('--map-selection'), 'fill-opacity': t.num('--map-selection-opacity') } },
     { id: BOX_LAYERS[1], type: 'line', source: BOX_SOURCE, paint: { 'line-color': t.color('--map-selection'), 'line-width': t.num('--map-line-overlay-strong'), 'line-dasharray': [2, 1] } },
   ];
+  const highlight: LayerSpecification[] = [
+    {
+      id: HIGHLIGHT_LAYERS[0],
+      type: 'circle',
+      source: HIGHLIGHT_SOURCE,
+      paint: {
+        'circle-color': t.color('--map-mark-empty'),
+        'circle-opacity': 0,
+        'circle-radius': t.num('--map-highlight-radius'),
+        'circle-stroke-color': t.color('--map-highlight'),
+        'circle-stroke-width': t.num('--map-line-highlight'),
+      },
+    },
+  ];
   const [earth, ...rest] = basemap;
 
   return {
@@ -182,7 +200,8 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
       [BOX_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [PROJECT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: o.cluster.radius, clusterMaxZoom: o.cluster.maxZoom },
       [PALETTE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      [HIGHLIGHT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
-    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...rest, ...box, ...projects, ...palettes],
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...rest, ...box, ...projects, ...palettes, ...highlight],
   };
 }

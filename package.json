@@ -22,6 +22,7 @@
     "coverage": "tsx scripts/coverage.ts",
     "test": "vitest run",
     "a11y": "tsx scripts/a11y.ts",
+    "e2e": "tsx scripts/e2e.ts",
     "snapshots": "tsx scripts/snapshots.ts",
     "lint:css": "stylelint \"site/src/**/*.{css,astro}\"",
     "attribution": "tsx scripts/attribution.ts",
