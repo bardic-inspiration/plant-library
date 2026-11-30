@@ -14,7 +14,7 @@ const tree = (search = '', facets: IndexFacet[] = index.facets) => {
 const find = (nodes: TreeNode[], id: string): TreeNode | undefined => {
   for (const n of nodes) {
     if (n.id === id) return n;
-    const inner = n.kind === 'facet' ? undefined : find(n.children, id);
+    const inner = n.kind === 'type' || n.kind === 'group' ? find(n.children, id) : undefined;
     if (inner) return inner;
   }
   return undefined;

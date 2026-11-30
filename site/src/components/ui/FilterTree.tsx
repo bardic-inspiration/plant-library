@@ -19,9 +19,20 @@ interface Shared {
   isOpen: (id: string) => boolean;
   toggle: Toggle;
   onToggle: (key: string, value: string) => void;
+  slots?: Record<string, ComponentChildren>;
 }
 
-export function FilterTree({ nodes, onToggle, children }: { nodes: TreeNode[]; onToggle: (key: string, value: string) => void; children?: ComponentChildren }) {
+export function FilterTree({
+  nodes,
+  onToggle,
+  slots,
+  children,
+}: {
+  nodes: TreeNode[];
+  onToggle: (key: string, value: string) => void;
+  slots?: Record<string, ComponentChildren>;
+  children?: ComponentChildren;
+}) {
   const [opened, setOpened] = useState<Set<string>>(() => openAtStart(nodes));
   const shared: Shared = {
     isOpen: (id) => opened.has(id),
@@ -33,6 +44,7 @@ export function FilterTree({ nodes, onToggle, children }: { nodes: TreeNode[]; o
         return next;
       }),
     onToggle,
+    slots,
   };
   return (
     <div class="filter-tree">
@@ -114,14 +126,26 @@ function Node({ node, shared }: { node: TreeNode; shared: Shared }) {
     );
   }
   if (node.kind === 'group') {
+    const isTop = node.topLevel || node.id === 'group:tags';
     return (
-      <li class={node.id === 'group:tags' ? 'tree-node tree-type' : 'tree-node'}>
+      <li class={isTop ? 'tree-node tree-type' : 'tree-node'}>
         <Disclosure id={node.id} open={open} toggle={shared.toggle} label={node.label} />
         <ul role="list" class="tree-children" id={panel} hidden={!open}>
           {node.children.map((c) => (
             <Node key={c.id} node={c} shared={shared} />
           ))}
         </ul>
+      </li>
+    );
+  }
+  if (node.kind === 'slot') {
+    const content = shared.slots?.[node.id];
+    return (
+      <li class={node.topLevel ? 'tree-node tree-type' : 'tree-node'} data-active={node.active || undefined}>
+        <Disclosure id={node.id} open={open} toggle={shared.toggle} label={node.label} />
+        <div class="tree-slot" id={panel} hidden={!open}>
+          {content ?? <p class="tree-slot-empty">No {node.label.toLowerCase()} active.</p>}
+        </div>
       </li>
     );
   }

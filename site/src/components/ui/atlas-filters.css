@@ -1,0 +1,186 @@
+/* Plant Atlas filter rail: structured search autocomplete, active chips, and tree slots. */
+@layer components {
+  .atlas-filter-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .atlas-search {
+    position: relative;
+  }
+
+  .atlas-search-box {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding-inline: var(--space-sm);
+    border: var(--border);
+    background: var(--bg);
+  }
+
+  .atlas-search-box input {
+    flex: 1;
+    min-inline-size: var(--none);
+    min-block-size: var(--hit-size);
+    border: var(--none);
+    background: transparent;
+  }
+
+  .atlas-search-box input:focus {
+    outline: none;
+  }
+
+  .atlas-search-box:focus-within {
+    outline: var(--line-focus) solid var(--focus);
+    outline-offset: var(--line-heavy);
+  }
+
+  .atlas-search-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--hit-size);
+    min-block-size: var(--hit-size);
+    margin-inline-end: calc(var(--space-sm) * -1);
+    border: var(--none);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .atlas-search-dropdown {
+    position: absolute;
+    inset-inline: var(--none);
+    inset-block-start: var(--full);
+    z-index: var(--z-dropdown);
+    max-block-size: var(--atlas-dropdown-max);
+    overflow-y: auto;
+    border: var(--border);
+    border-block-start: var(--none);
+    background: var(--bg);
+  }
+
+  .atlas-search-group + .atlas-search-group {
+    border-block-start: var(--border-faint);
+  }
+
+  .atlas-search-group-label {
+    padding: var(--space-xs) var(--space-sm) var(--space-xxs);
+    color: var(--text-muted);
+    font-size: var(--size-label);
+    font-weight: var(--weight-strong);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .atlas-search-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xxs) var(--space-xs);
+    min-block-size: var(--hit-size);
+    padding: var(--space-xs) var(--space-sm);
+    cursor: pointer;
+  }
+
+  .atlas-search-option.highlighted,
+  .atlas-search-option:hover {
+    background: var(--bg-subtle);
+  }
+
+  .atlas-search-option[data-active] {
+    background: var(--bg-selected);
+  }
+
+  .atlas-search-option-label {
+    font-weight: var(--weight-strong);
+  }
+
+  .atlas-search-option-sublabel {
+    color: var(--text-muted);
+    font-size: var(--size-small);
+  }
+
+  .atlas-search-option-state {
+    margin-inline-start: auto;
+    color: var(--text-muted);
+    font-size: var(--size-label);
+    font-weight: var(--weight-strong);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .atlas-search-fallback {
+    display: block;
+    inline-size: var(--full);
+    min-block-size: var(--hit-size);
+    padding: var(--space-xs) var(--space-sm);
+    border: var(--none);
+    border-block-start: var(--border);
+    background: var(--bg-subtle);
+    font-size: var(--size-small);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .atlas-active-chips {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .atlas-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin: var(--none);
+    padding: var(--none);
+    list-style: none;
+  }
+
+  .atlas-active-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+  }
+
+  .atlas-match-toggle {
+    display: inline-flex;
+    border: var(--border);
+  }
+
+  .atlas-match-btn {
+    min-block-size: var(--hit-size);
+    padding-inline: var(--space-xs);
+    border: var(--none);
+    background: var(--bg);
+    font-size: var(--size-small);
+    cursor: pointer;
+  }
+
+  .atlas-match-btn + .atlas-match-btn {
+    border-inline-start: var(--border);
+  }
+
+  .atlas-match-btn[aria-pressed='true'] {
+    background: var(--bg-selected);
+    font-weight: var(--weight-strong);
+  }
+
+  .tree-slot {
+    padding-block-end: var(--space-xs);
+    padding-inline-start: var(--space-sm);
+  }
+
+  .tree-slot[hidden] {
+    display: none;
+  }
+
+  .tree-slot-empty {
+    margin: var(--none);
+    color: var(--text-muted);
+    font-size: var(--size-small);
+  }
+}
