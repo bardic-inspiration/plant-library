@@ -94,8 +94,8 @@ no footer and no page scroll (`app` on `Base.astro`).
   than 64 vertices, a coordinate that isn't a number or is out of range, or
   no area at all is dropped on parse, as is any `area` that doesn't parse.
   A legacy v1 `bbox=w,s,e,n` becomes the equivalent rectangle when no
-  `area` is given and is never kept itself. Drawing and showing the area on
-  the map is A2's next slice.
+  `area` is given and is never kept itself. Drawing, showing, and clearing
+  it are under [Spatial filters](#spatial-filters).
 - **Search and filters** (`lib/atlas-search.ts`, D72): one combobox above
   the tree suggests, grouped, **Combined filters**, **Species**,
   **Projects**, **Regions**, **Traits & Types**, and **Standard palettes**.
@@ -105,8 +105,7 @@ no footer and no page scroll (`app` on `Base.astro`).
   checks Form: Grass or grasslike and State: Washington (`combinedSuggestion`,
   D73). Enter without a suggestion searches all text (`q`), narrowing
   species, projects, or both by what it matches, shown as a `Search:`
-  chip. The tree has Spatial (State, Ecoregion, and a slot for A2's drawn
-  area), Reference palette (a slot for A5), Species, Projects, and Tags,
+  chip. The tree has Spatial (State, Ecoregion, and Drawn area), Reference palette (a slot for A5), Species, Projects, and Tags,
   each value with the count checking it would give: projects for spatial
   and project facets, used species for plant facets.
 - **Rows** carry facts only. A project row: its name (linking its page
@@ -128,7 +127,8 @@ no footer and no page scroll (`app` on `Base.astro`).
   every passing project that lists it (`projectsListing`); a pointer on a
   project mark highlights its row. A project mark opens a concise popover
   (name, type, place, *Open details*). The layer list and legends float
-  over the map behind an *Overlays* button.
+  over the map behind an *Overlays* button, on a toolbar with *Draw area*
+  (and *Clear drawn area* while there is one).
 - **Spatial scope is explicit:** panning and zooming write `center` and
   `zoom` to the URL and change nothing else; only a filter changes the
   results.
@@ -147,17 +147,60 @@ no footer and no page scroll (`app` on `Base.astro`).
   and the map pane says the map can't be drawn and that State and Ecoregion
   still filter by place.
 
+#### Spatial filters
+
+State, Ecoregion, and Drawn area set the spatial scope, and each active one
+shows in three places at once: drawn on the map in the selection style, as
+a removable chip at the top of the Filters rail, and in the URL (D75).
+County, Place, and Climate class stay post-v1.0.0: their derivation is
+built, and each becomes a filter tool by configuration once it has a
+cleared boundary layer (`geo/`, `config/overlays.json`).
+
+- **State and Ecoregion** work alike from the rail or the map. Clicking a
+  region of the States or Ecoregions overlay, when it is on, toggles its id
+  in `geo.state` or `geo.ecoregion`, as checking it in the rail does; the
+  Counties overlay can't be picked in the Atlas. With both overlays on, a
+  click asks which region it meant in a popover, top overlay first
+  (*Ecoregion: Puget Lowland* / *State: Washington*). A region with no
+  projects in the library changes nothing and says "No projects in this
+  region." for a few seconds. Whenever the filters come to hold a state or
+  an ecoregion, from the map, the rail, a suggestion, or a link opened, its
+  overlay switches on so the pick shows; that isn't written to `overlays`,
+  which keeps only the reader's own choices, since the filters bring it
+  back. Values in one tool OR; tools AND, with each other and with the
+  drawn area.
+- **Drawn area:** *Draw area*, on the map's toolbar or in the rail's Drawn
+  area section (which switches a phone to the Map screen), draws one on the
+  map, by the rules in [map.md](map.md#drawn-area). A finished drawing
+  replaces the active area; a cancelled one keeps it. The rail's section
+  also says what is active (its corners and extent), with *Clear drawn
+  area*; and, for the keyboard, *Use current map frame as drawn area*,
+  which makes a four-corner area of the map's bounds, and west, south,
+  east, and north inputs (*Use these edges*; a missing, out-of-range, or
+  inverted edge is refused with the reason). Either is a static area:
+  moving the map afterward doesn't move it. The chip reads *Area: drawn
+  polygon*. Each change pushes a history entry.
+
 `npm run e2e` (`scripts/e2e.ts`) walks the built site at 1280×800 and
 360×740: Flagship Task 1 (search "vine maple", pick it) and Task 2 (search
 "grasses in Washington", pick the combined suggestion) must each finish in
 at most three interactions from a cold load (on a phone, the Filters tab
 counts as one), with the panel counts and the projects drawn equal to
 `queryAtlas` for the same query; and a pan and zoom must change only
-`center` and `zoom`, leaving both panels' rows and counts as they were.
+`center` and `zoom`, leaving both panels' rows and counts as they were. The spatial walkthroughs
+pick Washington on the map (States on), check Puget Lowland in the rail
+(and find the Ecoregions overlay switched on), draw a polygon along the I-5
+corridor with a stray corner undone (closed by snapping to the first corner
+on a desktop, by Enter on a phone), reload it, cancel a second drawing with
+Escape, clear it, drag a rectangle, and make an area from the frame with
+the keyboard and pan after; each ends on the URL, chip, and counts
+`queryAtlas` gives, and drawn corners must land within a few pixels of the
+clicks.
 `npm run a11y` checks the Atlas opening, filtered, searched, and
 zero-project states at 1280×800 (and with Overlays open) and 360×740 (each
-of Map, Filters, and List with Projects and with Species), and that no page
-scrolls sideways.
+of Map, Filters, and List with Projects and with Species), and with a
+state, the Ecoregions overlay, and a drawn area active, also while
+drawing; and that no page scrolls sideways.
 
 ### Library (v1)
 

@@ -16,22 +16,32 @@
  * that is on picks it (the Library turns that into a filter value, as the
  * tree would), and the regions the filters hold are drawn as picked. With
  * `onBox`, the box tool draws a box to filter to, or takes the view as one.
- * A map opened with region filters switches on the overlays that hold them,
- * so a region named on a detail page shows picked when its map link opens.
+ * Whenever the filters come to hold a region (and when the map opens with
+ * them), the overlays that hold it switch on, so a picked region is always
+ * shown, and a region named on a detail page shows picked when its map link
+ * opens.
+ *
+ * The Drawn area tool (the Atlas, with `onArea`): *Draw area* on the toolbar
+ * draws a polygon (click corners; snap to the first, double-click, or Enter
+ * closes it; Backspace undoes; Escape cancels) or a rectangle (drag), by the
+ * rules in lib/draw-area.ts, and hands back the closed ring; `area` is drawn
+ * in the selection style under the projects.
  *
  * A choropleth overlay (the plant use) has no data of its own: with `use`,
  * it colors the regions of the first of its region overlays that is on (the
  * last when none is), by the figures `use` gives for that overlay, and its
  * legend gives the steps and the number of projects behind them.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { render } from 'preact';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
-import { BOUNDS_KEY, BOX_SOURCE, DETAIL_ZOOM, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
+import { BOUNDS_KEY, BOX_LAYERS, BOX_SOURCE, DETAIL_ZOOM, DRAFT_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
 import { highlightFeatures, paletteFeatures, projectFeatures, type Bounds } from '../../../lib/map-data';
 import { pickedRegions, type MapPosition } from '../../../lib/filter';
 import { activeRegion, beforeLayer, choroplethLayers, choroplethPaint, choroplethSteps, layerList, overlaySource, pickedFilter, pickedLayers, pickLayer, type LegendItem, type OverlayMeta } from '../../../lib/overlays';
 import type { RegionUse } from '../../../lib/map-data';
+import { clickVertex, draftFeatures, finishDraft, rectangleRing, ringFeature, snapsToStart, undoVertex, type DraftVertex, type DrawMode } from '../../../lib/draw-area';
+import { AREA_MAX_VERTICES, type LonLat, type Ring } from '../../../lib/spatial';
 import type { IndexRecord, LibraryIndex } from '../../../lib/types';
 import { url } from '../../../lib/site';
 import { Card } from '../components/ui/PlantCard';
@@ -117,7 +127,20 @@ export interface MapViewProps {
   unsupportedNote?: string;
   /** Called with the overlays that are on, by id, whenever the reader switches one. */
   onOverlays?: (ids: string[]) => void;
+  /** Which selectable overlays a click may pick from; every selectable overlay that is on when absent. */
+  canPick?: (overlay: OverlayMeta) => boolean;
+  /** The noun a region of an overlay goes by in the disambiguator ("State" gives *State: Washington*); the overlay's label in brackets after the name when absent. */
+  pickNoun?: (overlay: OverlayMeta) => string;
+  /** The drawn area, drawn in the selection style. */
+  area?: Ring;
+  /** Called with an area drawn on the map, or undefined to clear it; without it there is no Drawn area tool. */
+  onArea?: (ring: Ring | undefined) => void;
+  /** Changing this to a new number starts drawing an area (the Filters rail's *Draw area*). */
+  drawRequest?: number;
 }
+
+const DRAW_HELP = 'Click to place corners · Double-click or press Enter to finish · Backspace undoes · Esc cancels';
+const RECT_HELP = 'Drag across the map to draw a rectangle · Esc cancels';
 
 /** "1 project", "2–3 projects": a choropleth step's label. */
 function stepLabel(min: number, max: number): string {
@@ -160,7 +183,7 @@ function popupContent(rec: IndexRecord | undefined, p: { name: string; url: stri
   return body;
 }
 
-export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays }: MapViewProps) {
+export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | undefined>(undefined);
   const added = useRef(new Map<string, Promise<void>>());
@@ -176,11 +199,18 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const [drawing, setDrawing] = useState(false);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | undefined>(undefined);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [drawMode, setDrawMode] = useState<DrawMode | undefined>(undefined);
+  const [corners, setCorners] = useState(0);
+  const [drawNote, setDrawNote] = useState('');
+  const [finishRequest, setFinishRequest] = useState(0);
+  const finishRef = useRef<() => void>(() => {});
+  const drawn = useRef(onArea);
+  drawn.current = onArea;
   const hovered = useRef(onHover);
   hovered.current = onHover;
   // The click handler is set once, so it reads the current overlays and callbacks through a ref.
-  const live = useRef({ registry, on, onPick, regionLabel, onLocate });
-  live.current = { registry, on, onPick, regionLabel, onLocate };
+  const live = useRef({ registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: false });
+  live.current = { registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: drawMode !== undefined };
 
   useEffect(() => {
     const el = box.current;
@@ -203,9 +233,6 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         if (cancelled) return;
         const reg = layerList(style);
         setRegistry(reg);
-        // Regions the opening filters hold are drawn picked, so their overlays open switched on.
-        const holding = filters ? reg.filter((o) => o.selectable && pickedRegions({ filters }, o.facets).length).map((o) => o.id) : [];
-        if (holding.length) setOn((cur) => [...cur, ...holding.filter((id) => !cur.includes(id))]);
         // The worker is a file of its own; the bundler emits it as an asset.
         maplibregl.setWorkerUrl(absolute(workerUrl));
         const protocol = new Protocol();
@@ -250,21 +277,21 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         // A cluster zooms in to where it splits; a project opens a popup linking its page.
         m.on('click', 'project-clusters', async (e) => {
           const f = e.features?.[0];
-          if (!f) return;
+          if (!f || live.current.drawing) return;
           const src = m.getSource<GeoJSONSource>(PROJECT_SOURCE)!;
           const zoom = await src.getClusterExpansionZoom(f.properties.cluster_id as number);
           m.easeTo({ center: (f.geometry as unknown as { coordinates: [number, number] }).coordinates, zoom });
         });
         // A click on a region of a selectable overlay that is on picks it; one on a project or cluster doesn't.
         m.on('click', (e) => {
-          const { registry: reg, on: shown, onPick: pick, regionLabel: named, onLocate: locate } = live.current;
-          if (!pick && !locate) return;
+          const { registry: reg, on: shown, onPick: pick, regionLabel: named, onLocate: locate, canPick: allowed, pickNoun: noun, drawing: busy } = live.current;
+          if (busy || (!pick && !locate)) return;
           const projectLayers = [PROJECT_LAYERS[0], PROJECT_LAYERS[2], PALETTE_LAYERS[0]].filter((l) => m.getLayer(l));
           if (projectLayers.length && m.queryRenderedFeatures(e.point, { layers: projectLayers }).length) return;
           // A click that isn't on a mark sets a location, when the map takes one.
           if (locate) return locate(e.lngLat.lng, e.lngLat.lat);
           if (!pick) return;
-          const pickable = reg.filter((o) => o.selectable && shown.includes(o.id) && m.getLayer(pickLayer(o.id)));
+          const pickable = reg.filter((o) => o.selectable && shown.includes(o.id) && (!allowed || allowed(o)) && m.getLayer(pickLayer(o.id)));
           if (!pickable.length) return;
           const hits = m.queryRenderedFeatures(e.point, { layers: pickable.map((o) => pickLayer(o.id)) });
           const found = new Map<string, { overlay: OverlayMeta; id: string; name: string }>();
@@ -286,7 +313,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           const popup = new maplibregl.Popup({ closeButton: true, maxWidth: 'none' });
           for (const r of regions) {
             const li = document.createElement('li');
-            const b = Object.assign(document.createElement('button'), { type: 'button', className: 'link-button', textContent: `${r.name} (${r.overlay.label.toLowerCase()})` });
+            const b = Object.assign(document.createElement('button'), { type: 'button', className: 'link-button', textContent: noun ? `${noun(r.overlay)}: ${r.name}` : `${r.name} (${r.overlay.label.toLowerCase()})` });
             b.addEventListener('click', () => {
               popup.remove();
               pick(r.overlay, r.id);
@@ -301,7 +328,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         for (const layer of [PROJECT_LAYERS[2], PALETTE_LAYERS[0]]) {
           m.on('click', layer, (e) => {
             const f = e.features?.[0];
-            if (!f) return;
+            if (!f || live.current.drawing) return;
             const p = f.properties as { key: string; name: string; url: string; place: string; quantity?: number };
             const body = popup === 'concise' ? concisePopup(records.current.get(p.key), p) : popupContent(records.current.get(p.key), p);
             new maplibregl.Popup({ closeButton: true, maxWidth: 'none' }).setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates).setDOMContent(body).addTo(m);
@@ -336,8 +363,8 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     };
   }, []);
 
-  /** Where an overlay's layers go: under the next overlay up already on the map, else under the water (or the projects without a basemap). */
-  const placeBefore = (m: MapLibreMap, id: string) => beforeLayer(registry, id, (l) => Boolean(m.getLayer(l)), m.getLayer(OVERLAY_BEFORE) ? OVERLAY_BEFORE : PROJECT_LAYERS[0]);
+  /** Where an overlay's layers go: under the next overlay up already on the map, else under the water (or, without a basemap, the drawn area, which stays over the overlays). */
+  const placeBefore = (m: MapLibreMap, id: string) => beforeLayer(registry, id, (l) => Boolean(m.getLayer(l)), m.getLayer(OVERLAY_BEFORE) ? OVERLAY_BEFORE : BOX_LAYERS[0]);
 
   /** An overlay's source and layers, added hidden the first time it is asked for; showing them is the caller's. */
   const ensure = (m: MapLibreMap, o: OverlayMeta): Promise<void> => {
@@ -442,14 +469,160 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     // filterKey stands for filters; `on` adds layers that need their filter set.
   }, [status, registry, on, filterKey]);
 
-  // Draw the box filter.
-  const boxKey = boxFilter?.join(',') ?? '';
+  // Whenever the filters come to hold a region (and when the map opens with them), switch on the overlays that hold it, so it shows picked.
+  useEffect(() => {
+    if (!registry.length || !filters) return;
+    const holding = registry.filter((o) => o.selectable && pickedRegions({ filters }, o.facets).length && !on.includes(o.id)).map((o) => o.id);
+    if (!holding.length) return;
+    // Shown because a filter holds a region, not chosen: the URL's `overlays` keeps only the reader's own choices, and the filters bring these back on reload.
+    setOn([...on, ...holding]);
+    // filterKey stands for filters; only a change of filters (or the registry arriving) switches overlays on.
+  }, [registry, filterKey]);
+
+  // Draw the drawn area, or the box filter.
+  const boxKey = area ? JSON.stringify(area) : (boxFilter?.join(',') ?? '');
   useEffect(() => {
     const m = mapRef.current;
     if (status !== 'ready' || !m) return;
-    m.getSource<GeoJSONSource>(BOX_SOURCE)?.setData((boxFilter ? boxFeature(boxFilter) : { type: 'FeatureCollection', features: [] }) as never);
-    // boxKey stands for boxFilter.
+    m.getSource<GeoJSONSource>(BOX_SOURCE)?.setData((area ? ringFeature(area) : boxFilter ? boxFeature(boxFilter) : { type: 'FeatureCollection', features: [] }) as never);
+    // boxKey stands for area and boxFilter.
   }, [status, boxKey]);
+
+  // The banner's Finish closes the polygon drawn so far.
+  useEffect(() => {
+    if (finishRequest) finishRef.current();
+  }, [finishRequest]);
+
+  // The Filters rail asks for a drawing.
+  useEffect(() => {
+    if (drawRequest && status === 'ready' && onArea) {
+      setDrawNote('');
+      setDrawMode('polygon');
+    }
+  }, [drawRequest, status]);
+
+  // Drawing an area: the map's own clicks, moves, and drags place corners, so the map still pans and zooms while a polygon is drawn.
+  // A layout effect, so the handlers are on as soon as the banner shows.
+  useLayoutEffect(() => {
+    const m = mapRef.current;
+    if (status !== 'ready' || !m || !drawMode) return;
+    const src = () => m.getSource<GeoJSONSource>(DRAFT_SOURCE);
+    let draft: LonLat[] = [];
+    let start: DraftVertex | undefined;
+    const at = (lonLat: LonLat): DraftVertex => {
+      const p = m.project(lonLat);
+      return { lonLat, px: [p.x, p.y] };
+    };
+    const current = () => draft.map(at);
+    const vertex = (e: { lngLat: { lng: number; lat: number }; point: { x: number; y: number } }): DraftVertex => ({ lonLat: [e.lngLat.lng, e.lngLat.lat], px: [e.point.x, e.point.y] });
+    const show = (pointer?: { lonLat: LonLat; snap: boolean }) => src()?.setData(draftFeatures(current(), pointer) as never);
+    const done = (ring: Ring) => {
+      setDrawMode(undefined);
+      setDrawNote('Area drawn.');
+      drawn.current?.(ring);
+    };
+    const finish = () => {
+      const ring = finishDraft(current());
+      if (ring) done(ring);
+      else setDrawNote('An area needs at least 3 corners.');
+    };
+    finishRef.current = finish;
+    const cancel = () => {
+      setDrawMode(undefined);
+      setDrawNote('Drawing cancelled.');
+    };
+    const canvas = m.getCanvas();
+    canvas.style.cursor = 'crosshair';
+    m.doubleClickZoom.disable();
+    if (drawMode === 'rectangle') {
+      m.dragPan.disable();
+      m.boxZoom.disable();
+    }
+    setCorners(0);
+
+    const onClick = (e: Parameters<typeof vertex>[0]) => {
+      if (drawMode !== 'polygon') return;
+      const r = clickVertex(current(), vertex(e));
+      if (r.kind === 'close') return done(r.ring);
+      if (r.kind === 'ignore') {
+        if (r.reason === 'full') setDrawNote(`An area holds at most ${AREA_MAX_VERTICES} corners: double-click or press Enter to finish.`);
+        return;
+      }
+      draft = r.draft.map((v) => v.lonLat);
+      setCorners(draft.length);
+      setDrawNote('');
+      show({ lonLat: vertex(e).lonLat, snap: false });
+    };
+    const onDblClick = (e: { preventDefault(): void }) => {
+      e.preventDefault();
+      if (drawMode === 'polygon') finish();
+    };
+    const onMoveDraw = (e: Parameters<typeof vertex>[0]) => {
+      const v = vertex(e);
+      if (drawMode === 'polygon') {
+        if (!draft.length) return;
+        const snap = snapsToStart(current(), v.px);
+        canvas.style.cursor = snap ? 'pointer' : 'crosshair';
+        return show({ lonLat: v.lonLat, snap });
+      }
+      if (!start) return;
+      const [a, b] = [start.lonLat, v.lonLat];
+      const rect: LonLat[] = [a, [b[0], a[1]], b, [a[0], b[1]]];
+      src()?.setData(draftFeatures(rect.map(at), { lonLat: a, snap: false }) as never);
+    };
+    const onDown = (e: Parameters<typeof vertex>[0] & { preventDefault(): void }) => {
+      if (drawMode !== 'rectangle') return;
+      e.preventDefault();
+      start = vertex(e);
+    };
+    const onUp = (e: Parameters<typeof vertex>[0]) => {
+      if (drawMode !== 'rectangle' || !start) return;
+      const ring = rectangleRing(at(start.lonLat), vertex(e));
+      start = undefined;
+      if (ring) return done(ring);
+      src()?.setData({ type: 'FeatureCollection', features: [] });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]');
+      if (e.key === 'Escape') return cancel();
+      if (typing) return;
+      if (e.key === 'Enter' && drawMode === 'polygon' && !(e.target instanceof HTMLElement && e.target.closest('button, a'))) {
+        e.preventDefault();
+        finish();
+      } else if (e.key === 'Backspace' && drawMode === 'polygon') {
+        e.preventDefault();
+        draft = undoVertex(current()).map((v) => v.lonLat);
+        setCorners(draft.length);
+        show();
+      }
+    };
+    m.on('click', onClick);
+    m.on('dblclick', onDblClick);
+    m.on('mousemove', onMoveDraw);
+    m.on('touchmove', onMoveDraw);
+    m.on('mousedown', onDown);
+    m.on('touchstart', onDown);
+    m.on('mouseup', onUp);
+    m.on('touchend', onUp);
+    addEventListener('keydown', onKey);
+    return () => {
+      m.off('click', onClick);
+      m.off('dblclick', onDblClick);
+      m.off('mousemove', onMoveDraw);
+      m.off('touchmove', onMoveDraw);
+      m.off('mousedown', onDown);
+      m.off('touchstart', onDown);
+      m.off('mouseup', onUp);
+      m.off('touchend', onUp);
+      removeEventListener('keydown', onKey);
+      if (mapRef.current !== m) return;
+      canvas.style.cursor = '';
+      m.doubleClickZoom.enable();
+      m.dragPan.enable();
+      m.boxZoom.enable();
+      src()?.setData({ type: 'FeatureCollection', features: [] });
+    };
+  }, [status, drawMode]);
 
   // Escape leaves the box tool.
   useEffect(() => {
@@ -532,6 +705,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const native = (nativeStates?.length ?? 0) > 0;
   const pickable = onPick ? registry.filter((o) => o.selectable && on.includes(o.id)) : [];
   const tools = Boolean(onBox) && status === 'ready';
+  const areaTool = Boolean(onArea) && status === 'ready';
   const hasUse = useLegends.length > 0;
 
   return (
@@ -549,10 +723,69 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
       )}
       {status === 'unsupported' && <p class="map-note">{unsupportedNote ?? "This browser can't draw the map (it needs WebGL). The list view shows the same entries."}</p>}
       {status === 'error' && <p class="map-note">The map didn't load: {message}</p>}
-      {fill && registry.length > 0 && (showList || legends.length > 0) && (
-        <button type="button" class="map-tool map-panel-toggle" aria-expanded={panelOpen} aria-controls="map-overlays-panel" onClick={() => setPanelOpen((o) => !o)}>
-          Overlays
-        </button>
+      {fill && registry.length > 0 && (showList || legends.length > 0 || areaTool) && (
+        <div class="map-toolbar" role="toolbar" aria-label="Map tools">
+          {(showList || legends.length > 0) && (
+            <button type="button" class="map-tool map-panel-toggle" aria-expanded={panelOpen} aria-controls="map-overlays-panel" onClick={() => setPanelOpen((o) => !o)}>
+              Overlays
+            </button>
+          )}
+          {areaTool && (
+            <button
+              type="button"
+              class="map-tool"
+              aria-pressed={drawMode !== undefined}
+              onClick={() => {
+                setDrawNote('');
+                setDrawMode((d) => (d ? undefined : 'polygon'));
+              }}
+            >
+              Draw area
+            </button>
+          )}
+          {areaTool && area && !drawMode && (
+            <button type="button" class="map-tool" onClick={() => onArea?.(undefined)}>
+              Clear drawn area
+            </button>
+          )}
+        </div>
+      )}
+      {drawMode && (
+        <div class="map-draw-banner" role="group" aria-label="Drawing an area">
+          <p class="map-draw-help">{drawMode === 'polygon' ? DRAW_HELP : RECT_HELP}</p>
+          <div class="map-tool-buttons">
+            <div class="map-draw-modes" role="group" aria-label="Shape">
+              <button type="button" class="map-tool" aria-pressed={drawMode === 'polygon'} onClick={() => setDrawMode('polygon')}>
+                Polygon
+              </button>
+              <button type="button" class="map-tool" aria-pressed={drawMode === 'rectangle'} onClick={() => setDrawMode('rectangle')}>
+                Rectangle
+              </button>
+            </div>
+            {drawMode === 'polygon' && corners >= 3 && (
+              <button type="button" class="map-tool" onClick={() => setFinishRequest((n) => n + 1)}>
+                Finish
+              </button>
+            )}
+            <button
+              type="button"
+              class="link-button"
+              onClick={() => {
+                setDrawMode(undefined);
+                setDrawNote('Drawing cancelled.');
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          {drawMode === 'polygon' && corners > 0 && <p class="map-hint">{corners === 1 ? '1 corner placed' : `${corners} corners placed`}</p>}
+          {drawNote && <p class="map-hint">{drawNote}</p>}
+        </div>
+      )}
+      {onArea && (
+        <p class="visually-hidden" aria-live="polite">
+          {drawNote}
+        </p>
       )}
       {(showList || legends.length > 0 || native || tools || hasUse) && registry.length > 0 && (!fill || panelOpen) && (
         <div class="map-panel" id={fill ? "map-overlays-panel" : undefined}>

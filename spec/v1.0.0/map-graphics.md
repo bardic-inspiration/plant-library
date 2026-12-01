@@ -1,5 +1,5 @@
 ---
-depends: [spatial-filters]
+depends: []
 ---
 
 # Map graphics and halftone dot density

@@ -88,7 +88,7 @@ Confirmed during spec drafting and review:
   (built: [docs/site.md](../../docs/site.md#atlas)).
 - **v1.0.0 spatial filter tools:** **State**, **Ecoregion**, and **Drawn
   area** ship in v1.0.0; County, Place, and Climate class stay in the full
-  roadmap for post-v1.0.0 ([spatial-filters.md](spatial-filters.md#spatial-filter-taxonomy)).
+  roadmap for post-v1.0.0 (built: [docs/site.md](../../docs/site.md#spatial-filters)).
 - **Density visualization:** a **color-coded halftone dot density map** (sharp
   hexagonal halftone dots and multi-ink rosettes, switchable against **Pins**,
   encoding project count or plant quantity) ([map-graphics.md](map-graphics.md#halftone-dot-density-mode)).
@@ -121,7 +121,6 @@ sections Goal, Design, Cases, Done when, Open questions, and Out of scope.
 
 | File | Covers |
 |---|---|
-| [`spatial-filters.md`](spatial-filters.md) | Explicit-only spatial scope, full spatial filter taxonomy, State and Ecoregion picking, Drawn area polygon/rectangle tool |
 | [`map-graphics.md`](map-graphics.md) | Pins mode, color-coded halftone dot density mode (hex binning, rosette multi-ink encoding, count vs. quantity, tokens, legend, drill-down), retiring the v1 choropleth |
 | [`palettes.md`](palettes.md) | Palettes as comparison references (saved standards + ad hoc), dual-mode percent-of-palette matching with cultivar toggle, UI and map display |
 | [`details.md`](details.md) | Vertically scrollable Plant and Project detail modals, standalone URLs and "Open in new tab", contextual Atlas filter actions, palette-diff highlighting |
@@ -148,7 +147,8 @@ its hardest case.
 
 | | Milestone | Builds | Areas |
 |---|---|---|---|
-| A1 | Atlas shell & coupled model | Built ([docs/site.md](../../docs/site.md#atlas), D71–D73): coupled Projects + Species query engine (`lib/atlas-query.ts`), search autocomplete, desktop 3-pane and mobile 3-screen shell at `/`, simultaneous Projects & Species panels, explicit-only spatial scope (removing viewport filtering), URL state | A2 | Spatial filter tools | State & Ecoregion map pickers synced with Spatial filter section, Drawn area polygon/rectangle tool, point-in-polygon filtering (`lib/spatial.ts`), `area` URL encoding & legacy `bbox` compatibility | [`spatial-filters.md`](spatial-filters.md) |
+| A1 | Atlas shell & coupled model | Built ([docs/site.md](../../docs/site.md#atlas), D71–D73): coupled Projects + Species query engine (`lib/atlas-query.ts`), search autocomplete, desktop 3-pane and mobile 3-screen shell at `/`, simultaneous Projects & Species panels, explicit-only spatial scope (removing viewport filtering), URL state | — |
+| A2 | Spatial filter tools | Built ([docs/site.md](../../docs/site.md#spatial-filters), [docs/map.md](../../docs/map.md#drawn-area), D74–D75): State & Ecoregion map picking synced with the Spatial filter section, Drawn area polygon/rectangle tool, point-in-polygon filtering (`lib/spatial.ts`), `area` URL encoding & legacy `bbox` compatibility | — |
 | A3 | Halftone dot density map | Pins / Halftone mode switch, zoom-adaptive hexagonal halftone engine (`lib/halftone.ts`), count vs. quantity encoding, form / project-type / selected-species color coding, multi-ink rosettes, `--map-halftone-*` tokens, halftone legend & cell drill-down, 500-project scale test, retiring the v1 `plant-use` choropleth | [`map-graphics.md`](map-graphics.md) |
 | A4 | Detail modals | Vertically scrollable Plant & Project modals fetching `data/<type>/<id>.json` on demand, URL `detail` param, "Open in new tab" to standalone pages, contextual filter actions ("Filter Atlas to this species", "Use as reference palette") | [`details.md`](details.md) |
 | A5 | Reference palettes & matching | Removing palettes from top-level browsing/map points, saved standard + ad hoc reference palette picker, dual-mode percent-of-palette matching (`Contains` / `From palette`) with `Include cultivars` toggle, match % on project rows and in Project modals | [`palettes.md`](palettes.md) |

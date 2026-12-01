@@ -13,6 +13,13 @@
  * gives for the same query (P3). A third check pans and zooms the map and
  * fails if either panel changes, or if anything but `center` and `zoom`
  * changes in the URL.
+ *
+ * The spatial filters (spec/v1.0.0 A2): picking a state on the map, checking
+ * an ecoregion in the Filters rail (which switches its overlay on), drawing a
+ * polygon and a rectangle on the map, and making an area from the map frame
+ * with the keyboard, each ending on the URL, chips, and counts `queryAtlas`
+ * gives; the drawn corners must land where they were clicked, and a reload
+ * must draw the same area and results.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,6 +27,7 @@ import { chromium, type Page } from '@playwright/test';
 import { loadConfig } from '../lib/config';
 import { serve } from '../lib/serve';
 import { parseAtlasQuery, queryAtlas } from '../lib/atlas-query';
+import { parseArea, type LonLat } from '../lib/spatial';
 import type { LibraryIndex } from '../lib/types';
 
 const MAX_INTERACTIONS = 3;
@@ -145,6 +153,185 @@ async function panZoom(page: Page, base: string, mobile: boolean) {
   check(before === after, 'pan/zoom: both panels, their rows and counts, are unchanged');
 }
 
+/** Where a lon/lat is on the page, for a map at a known center and zoom (Web Mercator, MapLibre's 512-pixel world). */
+function screenPoint(box: { x: number; y: number; width: number; height: number }, center: LonLat, zoom: number, [lon, lat]: LonLat): [number, number] {
+  const size = 512 * 2 ** zoom;
+  const x = (l: number) => ((l + 180) / 360) * size;
+  const y = (l: number) => ((1 - Math.log(Math.tan(Math.PI / 4 + (l * Math.PI) / 360)) / Math.PI) / 2) * size;
+  return [box.x + box.width / 2 + x(lon) - x(center[0]), box.y + box.height / 2 + y(lat) - y(center[1])];
+}
+
+const screens = (page: Page) => page.getByRole('navigation', { name: 'Atlas screens' });
+
+/** The panels' counts and the map's drawn projects against `queryAtlas` for the page's own URL. */
+async function matchesQuery(page: Page, what: string, mobile: boolean) {
+  const search = new URL(page.url()).search;
+  const want = expected(search);
+  if (mobile) await screens(page).getByRole('button', { name: /^Map/ }).click();
+  await mapReady(page);
+  await page.waitForFunction((n) => document.querySelector('.map-view')?.getAttribute('data-projects-drawn') === String(n), want.drawn, { timeout: 5000 }).catch(() => {});
+  const drawn = Number(await page.locator('.map-view').getAttribute('data-projects-drawn'));
+  check(drawn === want.drawn, `${what}: map draws ${drawn} projects (${want.drawn})`);
+  if (mobile) await screens(page).getByRole('button', { name: /^List/ }).click();
+  check((await panelCount(page, 'projects')) === want.projects, `${what}: Projects panel counts ${want.projects}`);
+  check((await panelCount(page, 'species')) === want.species, `${what}: Species panel counts ${want.species}`);
+  if (mobile) await screens(page).getByRole('button', { name: /^Map/ }).click();
+}
+
+async function chip(page: Page, label: RegExp, mobile: boolean): Promise<boolean> {
+  if (mobile) await screens(page).getByRole('button', { name: /^Filters/ }).click();
+  const n = await page.getByRole('list', { name: 'Active filters' }).getByRole('button', { name: label }).count();
+  if (mobile) await screens(page).getByRole('button', { name: /^Map/ }).click();
+  return n > 0;
+}
+
+/** Opens the rail's Spatial section and one of its parts, on the Filters screen on a phone. */
+async function openSpatial(page: Page, part: string, mobile: boolean) {
+  if (mobile) await screens(page).getByRole('button', { name: /^Filters/ }).click();
+  const rail = page.locator('.atlas-filters');
+  const spatial = rail.getByRole('button', { name: /^Spatial/ });
+  if ((await spatial.getAttribute('aria-expanded')) !== 'true') await spatial.click();
+  const sub = rail.getByRole('button', { name: new RegExp(`^${part}`) });
+  if ((await sub.getAttribute('aria-expanded')) !== 'true') await sub.click();
+}
+
+const WA_INTERIOR: LonLat = [-120.5, 47.4];
+
+async function pickState(page: Page, base: string, mobile: boolean) {
+  const zoom = 6;
+  await page.goto(`${base}?overlays=states&center=${WA_INTERIOR.join(',')}&zoom=${zoom}`, { waitUntil: 'networkidle' });
+  await mapReady(page);
+  await page.waitForTimeout(500);
+  const box = (await page.locator('.map-canvas canvas').boundingBox())!;
+  const [x, y] = screenPoint(box, WA_INTERIOR, zoom, WA_INTERIOR);
+  await page.mouse.click(x, y);
+  await page.waitForFunction(() => new URL(location.href).searchParams.get('geo.state') === 'WA', undefined, { timeout: 5000 }).catch(() => {});
+  check(new URL(page.url()).searchParams.get('geo.state') === 'WA', `pick a state: a click in Washington sets geo.state=WA (${filterParams(page.url())})`);
+  check(await chip(page, /State: Washington/, mobile), 'pick a state: a State: Washington chip');
+  await matchesQuery(page, 'pick a state', mobile);
+}
+
+async function pickEcoregion(page: Page, base: string, mobile: boolean) {
+  await page.goto(base, { waitUntil: 'networkidle' });
+  if (!mobile) await mapReady(page);
+  await openSpatial(page, 'Ecoregion', mobile);
+  await page.locator('.atlas-filters').getByRole('checkbox', { name: /^Puget Lowland/ }).check();
+  const params = new URL(page.url()).searchParams;
+  check(params.get('geo.ecoregion') === '2', `pick an ecoregion: the rail sets geo.ecoregion=2 (${filterParams(page.url())})`);
+  if (mobile) await screens(page).getByRole('button', { name: /^Map/ }).click();
+  await mapReady(page);
+  await page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Overlays' }).click();
+  check(await page.locator('#map-overlays-panel').getByRole('checkbox', { name: /^Ecoregions/ }).isChecked(), 'pick an ecoregion: the Ecoregions overlay switches on to show it');
+  await page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Overlays' }).click();
+  await matchesQuery(page, 'pick an ecoregion', mobile);
+}
+
+/** A view that frames the corridor clear of the toolbar and the drawing banner: a phone's map is shorter. */
+const view = (mobile: boolean): { center: LonLat; zoom: number } => (mobile ? { center: [-122.9, 44.8], zoom: 5 } : { center: [-122.9, 45.5], zoom: 5.5 });
+
+const CORRIDOR = {
+  // A diagonal quadrilateral along the I-5 corridor, Olympia to Eugene.
+  corners: [
+    [-123.2, 47.1],
+    [-122.6, 47.0],
+    [-122.7, 44.0],
+    [-123.4, 44.1],
+  ] as LonLat[],
+};
+
+function cornersMatch(area: LonLat[] | undefined, want: LonLat[], tolerance: number): boolean {
+  return Boolean(area && area.length === want.length && area.every(([x, y], i) => Math.abs(x - want[i][0]) < tolerance && Math.abs(y - want[i][1]) < tolerance));
+}
+
+async function drawPolygon(page: Page, base: string, mobile: boolean) {
+  const { corners } = CORRIDOR;
+  const { center, zoom } = view(mobile);
+  await page.goto(`${base}?center=${center.join(',')}&zoom=${zoom}`, { waitUntil: 'networkidle' });
+  await mapReady(page);
+  await page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Draw area' }).click();
+  await page.locator('.map-draw-banner').waitFor();
+  check(await page.getByText('Click to place corners · Double-click or press Enter to finish · Backspace undoes · Esc cancels').isVisible(), 'draw a polygon: the drawing banner shows');
+  const box = (await page.locator('.map-canvas canvas').boundingBox())!;
+  const pts = corners.map((c) => screenPoint(box, center, zoom, c));
+  // A stray corner, undone with Backspace.
+  await page.mouse.click(box.x + 40, box.y + box.height / 2);
+  await page.keyboard.press('Backspace');
+  for (const [x, y] of pts) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(350);
+  }
+  // Desktop closes on the first corner (snap); a phone closes with Enter.
+  if (mobile) await page.keyboard.press('Enter');
+  else await page.mouse.click(pts[0][0] + 3, pts[0][1] + 3);
+  await page.waitForFunction(() => new URL(location.href).searchParams.has('area'), undefined, { timeout: 5000 }).catch(() => {});
+  const area = parseArea(new URL(page.url()).searchParams.get('area'));
+  const tolerance = (360 / (512 * 2 ** zoom)) * 4;
+  check(cornersMatch(area, corners, tolerance), `draw a polygon: the area holds the four corners clicked (${new URL(page.url()).searchParams.get('area')})`);
+  check(await chip(page, /drawn/i, mobile), 'draw a polygon: a drawn-area chip');
+  await matchesQuery(page, 'draw a polygon', mobile);
+
+  // A reload draws the same results.
+  const href = page.url();
+  await page.goto(href, { waitUntil: 'networkidle' });
+  await matchesQuery(page, 'reload a drawn area', mobile);
+
+  // Escape while drawing again keeps the area.
+  await page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Draw area' }).click();
+  await page.locator('.map-draw-banner').waitFor();
+  await page.mouse.click(pts[1][0], pts[1][1]);
+  await page.waitForTimeout(350);
+  await page.keyboard.press('Escape');
+  check(new URL(page.url()).searchParams.get('area') === new URL(href).searchParams.get('area'), 'draw a polygon: Escape cancels a new drawing and keeps the area');
+  await page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Clear drawn area' }).click();
+  check(!new URL(page.url()).searchParams.has('area'), 'draw a polygon: Clear drawn area removes it');
+}
+
+async function drawRectangle(page: Page, base: string, mobile: boolean) {
+  const { center, zoom } = view(mobile);
+  await page.goto(`${base}?center=${center.join(',')}&zoom=${zoom}`, { waitUntil: 'networkidle' });
+  await mapReady(page);
+  await page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Draw area' }).click();
+  await page.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Rectangle' }).click();
+  await page.waitForTimeout(200);
+  const box = (await page.locator('.map-canvas canvas').boundingBox())!;
+  const nw: LonLat = [-123.3, 46.0];
+  const se: LonLat = [-122.3, 45.0];
+  const [x0, y0] = screenPoint(box, center, zoom, nw);
+  const [x1, y1] = screenPoint(box, center, zoom, se);
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x1, y1, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForFunction(() => new URL(location.href).searchParams.has('area'), undefined, { timeout: 5000 }).catch(() => {});
+  const area = parseArea(new URL(page.url()).searchParams.get('area'));
+  const tolerance = (360 / (512 * 2 ** zoom)) * 4;
+  check(cornersMatch(area, [[nw[0], se[1]], [se[0], se[1]], [se[0], nw[1]], [nw[0], nw[1]]], tolerance), `draw a rectangle: the area is the box dragged (${new URL(page.url()).searchParams.get('area')})`);
+  check(!new URL(page.url()).searchParams.has('center') || new URL(page.url()).searchParams.get('center') === center.join(','), 'draw a rectangle: the drag drew instead of panning');
+  await matchesQuery(page, 'draw a rectangle', mobile);
+}
+
+async function frameArea(page: Page, base: string, mobile: boolean) {
+  const { center, zoom } = view(mobile);
+  await page.goto(`${base}?center=${center.join(',')}&zoom=${zoom + 1}`, { waitUntil: 'networkidle' });
+  await mapReady(page);
+  await openSpatial(page, 'Drawn area', mobile);
+  const action = page.locator('.atlas-filters').getByRole('button', { name: 'Use current map frame as drawn area' });
+  await action.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => new URL(location.href).searchParams.has('area'), undefined, { timeout: 5000 }).catch(() => {});
+  const value = new URL(page.url()).searchParams.get('area');
+  check(parseArea(value)?.length === 4, `frame to area: the keyboard action sets a four-corner area (${value})`);
+  await matchesQuery(page, 'frame to area', mobile);
+  // Moving the map afterward leaves the area where it was.
+  const box = (await page.locator('.map-canvas canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  check(new URL(page.url()).searchParams.get('area') === value, 'frame to area: panning afterward leaves the area unchanged');
+}
+
 const { server, url } = await serve(dist, config.site.base, 4502);
 const browser = await chromium.launch();
 try {
@@ -157,10 +344,13 @@ try {
       await walk(page, url, task, vp.mobile);
       await context.close();
     }
-    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
-    const page = await context.newPage();
-    await panZoom(page, url, vp.mobile);
-    await context.close();
+    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea]) {
+      const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const page = await context.newPage();
+      page.on('pageerror', (e) => check(false, `page error: ${e.message}`));
+      await run(page, url, vp.mobile);
+      await context.close();
+    }
   }
 } finally {
   await browser.close();

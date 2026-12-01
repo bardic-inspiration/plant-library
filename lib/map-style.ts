@@ -64,13 +64,16 @@ export const PALETTE_LAYERS = ['palette-points', 'palette-centers'] as const;
 export const NATIVE_SOURCE = 'native-range';
 export const NATIVE_LAYERS = ['native-range-fill', 'native-range-line'] as const;
 
-/** The box-select filter's box, drawn over the overlays. */
 /** Projects a hovered Atlas row points at: a ring over every project mark, unclustered. */
 export const HIGHLIGHT_SOURCE = 'highlight';
 export const HIGHLIGHT_LAYERS = ['project-highlight'] as const;
 
+/** The drawn area (the Atlas's `area`, the map view's box), over the basemap and overlays, under the projects. */
 export const BOX_SOURCE = 'bbox';
 export const BOX_LAYERS = ['bbox-fill', 'bbox-line'] as const;
+/** An area being drawn: the path through its corners so far, and the corners, over every mark. */
+export const DRAFT_SOURCE = 'area-draft';
+export const DRAFT_LAYERS = ['area-draft-line', 'area-draft-corners'] as const;
 
 /** Style metadata key holding the opening view's bounds. */
 export const BOUNDS_KEY = 'plant-library:bounds';
@@ -168,10 +171,26 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
     { id: NATIVE_LAYERS[0], type: 'fill', source: NATIVE_SOURCE, paint: { 'fill-color': t.color('--map-native-range'), 'fill-opacity': t.num('--map-native-range-opacity') } },
     { id: NATIVE_LAYERS[1], type: 'line', source: NATIVE_SOURCE, paint: { 'line-color': t.color('--map-native-range-outline'), 'line-width': t.num('--map-line-overlay-strong') } },
   ];
-  // The box filter, over the basemap and overlays, under the projects.
+  // The drawn area, over the basemap and overlays, under the projects: a translucent tint and a crisp outline.
   const box: LayerSpecification[] = [
     { id: BOX_LAYERS[0], type: 'fill', source: BOX_SOURCE, paint: { 'fill-color': t.color('--map-selection'), 'fill-opacity': t.num('--map-selection-opacity') } },
-    { id: BOX_LAYERS[1], type: 'line', source: BOX_SOURCE, paint: { 'line-color': t.color('--map-selection'), 'line-width': t.num('--map-line-overlay-strong'), 'line-dasharray': [2, 1] } },
+    { id: BOX_LAYERS[1], type: 'line', source: BOX_SOURCE, paint: { 'line-color': t.color('--map-selection'), 'line-width': t.num('--map-line-mark'), 'line-dasharray': [2, 1] } },
+  ];
+  // An area being drawn, over every mark so its corners can be seen and closed; the first corner grows when the pointer snaps to it.
+  const draft: LayerSpecification[] = [
+    { id: DRAFT_LAYERS[0], type: 'line', source: DRAFT_SOURCE, filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': t.color('--map-selection'), 'line-width': t.num('--map-line-mark'), 'line-dasharray': [2, 1] } },
+    {
+      id: DRAFT_LAYERS[1],
+      type: 'circle',
+      source: DRAFT_SOURCE,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-color': t.color('--map-halo'),
+        'circle-radius': ['case', ['get', 'snap'], t.num('--map-highlight-radius') / 2, t.num('--map-mark-radius')],
+        'circle-stroke-color': t.color('--map-selection'),
+        'circle-stroke-width': ['case', ['get', 'first'], t.num('--map-line-highlight'), t.num('--map-line-mark')],
+      },
+    },
   ];
   const highlight: LayerSpecification[] = [
     {
@@ -201,7 +220,8 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
       [PROJECT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: o.cluster.radius, clusterMaxZoom: o.cluster.maxZoom },
       [PALETTE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [HIGHLIGHT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      [DRAFT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
-    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...rest, ...box, ...projects, ...palettes, ...highlight],
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...rest, ...box, ...projects, ...palettes, ...highlight, ...draft],
   };
 }
