@@ -6,6 +6,16 @@
  * Species simultaneously from one query so every filter updates both panels
  * and the map in lockstep.
  */
+import {
+  canonicalPaletteParams,
+  comparePaletteMatch,
+  inPalette,
+  matchProject,
+  paletteSettings,
+  resolveReferencePalette,
+  type PaletteMatch,
+  type ReferencePalette,
+} from './palette-match';
 import { bboxToArea, parseArea, projectInArea, serializeArea } from './spatial';
 import type { IndexFacet, IndexRecord, LibraryIndex } from './types';
 
@@ -44,6 +54,8 @@ export interface AtlasProjectRow {
   matchedSpecies: number;
   /** Sum of quantities for those matched species on this project (0 when no plant filter/search is active). */
   matchedQuantity: number;
+  /** The project compared with the reference palette, when a palette filter is active (`lib/palette-match.ts`). */
+  palette?: PaletteMatch;
 }
 
 export interface AtlasSpeciesRow {
@@ -54,15 +66,24 @@ export interface AtlasSpeciesRow {
   quantity: number;
   /** True when `projects === 0` (shown inline beneath used species when plant filters/search are active). */
   unused: boolean;
+  /** Whether the species belongs to the reference palette (the `In palette` badge), when a palette filter is active. */
+  inPalette?: boolean;
 }
 
 export interface AtlasQueryOptions {
   /** Record keys matched by client-side search when `q` is non-empty, or `null`/omitted when no search text. */
   searchHits?: readonly string[] | null;
-  /** Extension predicate for project-level filters built in later milestones (A5 reference palette); the drawn area (`area`) is built in. */
+  /** Extension predicate for further project-level filters; the drawn area (`area`) and reference palette (`palette`) are built in. */
   projectPredicate?: (project: IndexRecord) => boolean;
-  /** Optional score hook for `sortProjects === 'paletteMatch'` (A5). */
+  /** Score hook for `sortProjects === 'paletteMatch'` when no palette filter is active (an active palette sorts by its own match). */
   projectScore?: (project: IndexRecord) => number | undefined;
+}
+
+/** The active reference palette filter and what it resolved to. */
+export interface AtlasPaletteResult {
+  reference: ReferencePalette;
+  /** For `palette=project/<id>`: the reference project, pinned above the Projects panel and never counted among its matches. */
+  anchor?: AtlasProjectRow;
 }
 
 export interface AtlasResult {
@@ -72,6 +93,8 @@ export interface AtlasResult {
   plantFilterActive: boolean;
   usedSpeciesCount: number;
   unusedSpeciesCount: number;
+  /** Present while a reference palette filter (`palette`) is active. */
+  palette?: AtlasPaletteResult;
 }
 
 export function emptyAtlasQuery(): AtlasQuery {
@@ -126,6 +149,7 @@ export function parseAtlasQuery(search: string | URLSearchParams): AtlasQuery {
     const fromBbox = bboxToArea(legacy);
     if (fromBbox) out.extra.area = fromBbox;
   }
+  canonicalPaletteParams(out.extra);
   return out;
 }
 
@@ -315,12 +339,27 @@ function compareName(a: IndexRecord, b: IndexRecord): number {
   return String(a.sort.name ?? a.name).localeCompare(String(b.sort.name ?? b.name));
 }
 
+/**
+ * The Projects sort in effect: an active palette filter sorts by palette
+ * match unless another sort than the default (name) was chosen, since name
+ * is already the match order's last tie-break.
+ */
+export function effectiveProjectSort(query: AtlasQuery): ProjectSortId {
+  return query.sortProjects === DEFAULT_PROJECT_SORT && paletteSettings(query.extra) ? 'paletteMatch' : query.sortProjects;
+}
+
 function sortProjectRows(
   rows: AtlasProjectRow[],
   sortId: ProjectSortId,
   projectScore?: (project: IndexRecord) => number | undefined,
 ): AtlasProjectRow[] {
   return [...rows].sort((a, b) => {
+    if (sortId === 'paletteMatch' && a.palette && b.palette) {
+      return comparePaletteMatch(
+        { match: a.palette, name: String(a.record.sort.name ?? a.record.name) },
+        { match: b.palette, name: String(b.record.sort.name ?? b.record.name) },
+      );
+    }
     let cmp = 0;
     if (sortId === 'size') {
       cmp = compareNullableNum(a.record.card.sizeAcres as number | undefined, b.record.card.sizeAcres as number | undefined, true);
@@ -565,20 +604,66 @@ function evaluateCore(
 export function queryAtlas(index: LibraryIndex, query: AtlasQuery, options: AtlasQueryOptions = {}): AtlasResult {
   const allProjects = index.records.filter((r) => r.type === 'project');
   const allPlants = index.records.filter((r) => r.type === 'plant');
-  const { projects, species, plantFilterActive } = evaluateCore(allProjects, allPlants, query, options);
+  const pal = paletteContext(index, allPlants, query, options);
+  const { projects, species, plantFilterActive } = evaluateCore(allProjects, allPlants, pal.query, pal.options);
 
-  const sortedProjects = sortProjectRows(projects, query.sortProjects, options.projectScore);
+  if (pal.reference) {
+    const ref = pal.reference;
+    for (const row of projects) row.palette = matchProject(row.record, ref, pal.plantByKey);
+    for (const row of species) row.inPalette = inPalette(row.record.key, ref, pal.plantByKey);
+  }
+
+  const sortedProjects = sortProjectRows(projects, effectiveProjectSort(query), options.projectScore);
   const sortedSpecies = sortSpeciesRows(species, query.sortSpecies);
   let usedSpeciesCount = 0;
   for (const s of sortedSpecies) if (!s.unused) usedSpeciesCount++;
 
-  return {
+  const result: AtlasResult = {
     projects: sortedProjects,
     species: sortedSpecies,
     plantFilterActive,
     usedSpeciesCount,
     unusedSpeciesCount: sortedSpecies.length - usedSpeciesCount,
   };
+  if (pal.reference) {
+    const ref = pal.reference;
+    result.palette = { reference: ref };
+    if (ref.kind === 'project' && ref.record) {
+      // Never hidden: the anchor stays whatever the other filters say.
+      result.palette.anchor = {
+        record: ref.record,
+        matchedSpecies: 0,
+        matchedQuantity: 0,
+        palette: matchProject(ref.record, ref, pal.plantByKey),
+      };
+    }
+  }
+  return result;
+}
+
+/**
+ * Fold an active reference palette into the query and options `evaluateCore`
+ * takes: projects must meet the threshold, a reference project is left out
+ * of the matches (it is the anchor), and `palette=custom` consumes the
+ * species selection as the palette, so it no longer filters the panels.
+ */
+function paletteContext(
+  index: LibraryIndex,
+  allPlants: readonly IndexRecord[],
+  query: AtlasQuery,
+  options: AtlasQueryOptions,
+): { query: AtlasQuery; options: AtlasQueryOptions; reference?: ReferencePalette; plantByKey: ReadonlyMap<string, IndexRecord> } {
+  const plantByKey = new Map(allPlants.map((p) => [p.key, p]));
+  const settings = paletteSettings(query.extra);
+  if (!settings) return { query, options, plantByKey };
+  const recordByKey = new Map(index.records.map((r) => [r.key, r]));
+  const reference = resolveReferencePalette(settings, recordByKey, plantByKey, query.species);
+  const anchorKey = reference.kind === 'project' ? settings.ref : null;
+  const base = options.projectPredicate;
+  const projectPredicate = (p: IndexRecord) =>
+    p.key !== anchorKey && matchProject(p, reference, plantByKey).meets && (!base || base(p));
+  const q = settings.ref === 'custom' ? { ...query, species: [], match: 'any' as const } : query;
+  return { query: q, options: { ...options, projectPredicate }, reference, plantByKey };
 }
 
 /**
@@ -596,6 +681,9 @@ export function atlasFacetCounts(
 ): Record<string, Record<string, number>> {
   const allProjects = index.records.filter((r) => r.type === 'project');
   const allPlants = index.records.filter((r) => r.type === 'plant');
+  const pal = paletteContext(index, allPlants, query, options);
+  query = pal.query;
+  options = pal.options;
   const out: Record<string, Record<string, number>> = {};
 
   // Build the list of Atlas facets to count: geo.state, geo.ecoregion, project.*, plant.*, tag.*.
