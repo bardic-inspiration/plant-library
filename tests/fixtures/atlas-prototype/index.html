@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plant Atlas Question Prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+/* Layout: one question bar across the top; map left, one ranked list right. Rows clicked in the list become colored map layers. */
+:root {
+  --paper: #ffffff;
+  --paper-2: #f4f4f4;
+  --land: #f7f5f1;
+  --ink: #000000;
+  --ink-2: #4d4d4d;
+  --rule: #000000;
+  --rule-faint: #e6e6e6;
+  --accent: #c85000;
+  --accent-50: #fdf0e8;
+  --l1: #1f6fd1; --l2: #c85000; --l3: #1e8a3e; --l4: #8a3fb8; --l5: #a67100; --l6: #c2287a;
+  --l1-50: #e8f0fb; --l2-50: #fdf0e8; --l3-50: #e6f3ea; --l4-50: #f3ebf8; --l5-50: #f7f0e1; --l6-50: #fae8f1;
+  --font: 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
+  --hit: 44px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #121212; --paper-2: #1c1c1c; --land: #232220; --ink: #f2f2f2; --ink-2: #b3b3b3;
+  --rule: #f2f2f2; --rule-faint: #333333; --accent: #f08a4b; --accent-50: #3a2414;
+  --l1: #6ea8f5; --l2: #f08a4b; --l3: #5cc47a; --l4: #c08ae6; --l5: #e0b04a; --l6: #f07ab4;
+  --l1-50: #16263b; --l2-50: #3a2414; --l3-50: #15301d; --l4-50: #2c1d38; --l5-50: #33280f; --l6-50: #3a1729;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #121212; --paper-2: #1c1c1c; --land: #232220; --ink: #f2f2f2; --ink-2: #b3b3b3;
+  --rule: #f2f2f2; --rule-faint: #333333; --accent: #f08a4b; --accent-50: #3a2414;
+  --l1: #6ea8f5; --l2: #f08a4b; --l3: #5cc47a; --l4: #c08ae6; --l5: #e0b04a; --l6: #f07ab4;
+  --l1-50: #16263b; --l2-50: #3a2414; --l3-50: #15301d; --l4-50: #2c1d38; --l5-50: #33280f; --l6-50: #3a1729;
+  color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 15px; display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--rule); }
+.word { font-weight: 700; letter-spacing: .12em; font-size: 17px; }
+.note { font-size: 12px; color: var(--ink-2); text-align: right; }
+
+/* Question bar */
+.q { padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 10px; }
+.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 16px; }
+.sentence .w { color: var(--ink-2); }
+.pick { position: relative; display: inline-flex; align-items: center; min-height: var(--hit); border: 1px solid var(--rule); background: var(--paper); }
+.pick.set { background: var(--accent-50); border-color: var(--accent); }
+.pick select, .pick input { font: inherit; font-weight: 600; color: var(--ink); background: transparent; border: 0; padding: 0 30px 0 12px; min-height: var(--hit); appearance: none; -webkit-appearance: none; cursor: pointer; max-width: 22rem; }
+.pick input { cursor: text; padding-right: 12px; width: 15rem; }
+.pick input::placeholder { color: var(--ink-2); font-weight: 400; }
+.pick::after { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.pick.text::after { display: none; }
+.pick .x { font: inherit; border: 0; background: transparent; color: var(--ink); min-width: 36px; min-height: var(--hit); cursor: pointer; font-size: 18px; }
+select:focus-visible, input:focus-visible, button:focus-visible, .row:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tries { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; align-items: center; }
+.tries span { color: var(--ink-2); }
+.tries button { font: inherit; background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Main */
+.main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 27rem; }
+.mapwrap { position: relative; min-width: 0; min-height: 0; background: var(--paper-2); border-right: 1px solid var(--rule); }
+canvas { display: block; width: 100%; height: 100%; }
+.mapmode { position: absolute; top: 12px; left: 12px; display: flex; border: 1px solid var(--rule); background: var(--paper); }
+.mapmode button { font: inherit; font-weight: 600; font-size: 13px; border: 0; background: var(--paper); color: var(--ink); min-height: 36px; padding: 0 12px; cursor: pointer; }
+.mapmode button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.legend { position: absolute; left: 12px; bottom: 12px; background: var(--paper); border: 1px solid var(--rule); padding: 10px 12px; font-size: 12px; display: grid; gap: 6px; max-width: 20rem; }
+.legend b { font-weight: 600; }
+.legend .scale { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.legend .scale i { display: inline-block; border-radius: 50%; background: var(--ink); }
+.legend .lyr { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.seg { display: inline-flex; border: 1px solid var(--rule); width: max-content; }
+.seg button { font: inherit; font-size: 12px; border: 0; background: var(--paper); color: var(--ink); padding: 4px 8px; min-height: 28px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tip { position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--rule); padding: 8px 10px; font-size: 12px; max-width: 16rem; display: none; }
+.tip b { font-weight: 600; display: block; }
+
+/* Results */
+.res { display: flex; flex-direction: column; min-height: 0; }
+.res-h { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; }
+.res-h h2 { margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; line-height: 1.3; }
+.res-h p { margin: 0; font-size: 12px; color: var(--ink-2); }
+.layers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); padding: 0 0 0 8px; font-size: 12px; font-weight: 600; min-height: 32px; max-width: 100%; }
+.chip span.lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 13rem; }
+.chip button { font: inherit; border: 0; background: transparent; color: var(--ink); min-width: 32px; min-height: 32px; cursor: pointer; font-size: 15px; }
+.linkbtn { font: inherit; font-size: 12px; border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 2px; }
+.list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+.row { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 4px 8px; padding: 10px 16px; border-bottom: 1px solid var(--rule-faint); cursor: pointer; }
+.row:hover { background: var(--paper-2); }
+.row .n { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-top: 2px; display: flex; align-items: flex-start; }
+.row .n .sw { width: 16px; height: 16px; margin-top: 1px; }
+.row .t { font-weight: 600; }
+.row .t em { font-weight: 400; color: var(--ink-2); margin-left: 6px; }
+.row .bar { grid-column: 2; height: 6px; background: var(--rule-faint); }
+.row .bar i { display: block; height: 100%; background: var(--ink); }
+.row .f { grid-column: 2; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.row .f strong { color: var(--ink); font-weight: 600; }
+.row[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--lc); background: var(--lc50); }
+.row[aria-pressed="true"] .bar i { background: var(--lc); }
+.badge { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--rule); padding: 1px 5px; margin-right: 6px; color: var(--ink); }
+.empty { padding: 16px; color: var(--ink-2); }
+.toast { font-size: 12px; color: var(--accent); }
+
+@media (max-width: 52rem) {
+  body { height: auto; }
+  .main { grid-template-columns: 1fr; }
+  .mapwrap { height: 60vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .list { overflow: visible; }
+  .pick input { width: 12rem; }
+  .note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="word">PLANT ATLAS</span>
+  <span class="note" id="note">Prototype · 50 repo fixture projects + 420 generated ones</span>
+</header>
+
+<section class="q" aria-label="Question">
+  <div class="sentence">
+    <span class="w">Show</span>
+    <label class="pick" id="pShow">
+      <select id="show" aria-label="Show">
+        <option value="species">species</option>
+        <option value="projects">projects</option>
+        <option value="places">places</option>
+      </select></label>
+    <label class="pick" id="pGroup" hidden>
+      <select id="group" aria-label="Group places by">
+        <option value="county">by county</option>
+        <option value="eco">by ecoregion</option>
+        <option value="state">by state</option>
+      </select></label>
+    <span class="w">using</span>
+    <span class="pick text" id="pSpecies">
+      <input id="species" list="spList" placeholder="any species" aria-label="Species" autocomplete="off">
+      <button class="x" id="spClear" type="button" aria-label="Clear species" hidden>×</button>
+    </span>
+    <datalist id="spList"></datalist>
+    <span class="w">of form</span>
+    <label class="pick" id="pForm"><select id="form" aria-label="Plant form"><option value="">any form</option></select></label>
+    <span class="w">in</span>
+    <label class="pick" id="pPlace"><select id="place" aria-label="Place"></select></label>
+    <span class="w">on</span>
+    <label class="pick" id="pType"><select id="ptype" aria-label="Project type"><option value="">any project type</option></select></label>
+    <span class="w">ranked by</span>
+    <label class="pick" id="pMeasure"><select id="measure" aria-label="Rank by">
+      <option value="plants">plants planted</option>
+      <option value="projects">number of projects</option>
+    </select></label>
+  </div>
+  <div class="tries"><span>Try:</span>
+    <button type="button" data-try="oak">Where are we using Oregon white oak the most?</button>
+    <button type="button" data-try="norcal">Most common shrubs in Northern California</button>
+    <button type="button" data-try="trees">Compare our top trees</button>
+    <button type="button" data-try="metros">Seattle vs. Portland vs. LA counties</button>
+    <button type="button" data-try="reset">Everything</button>
+  </div>
+</section>
+
+<div class="main">
+  <div class="mapwrap" id="mapwrap">
+    <canvas id="map" aria-label="Map of the current question"></canvas>
+    <div class="mapmode" role="group" aria-label="Map display">
+      <button type="button" id="mDots" aria-pressed="true">Density</button>
+      <button type="button" id="mPins" aria-pressed="false">Projects</button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <section class="res">
+    <div class="res-h">
+      <h2 id="headline" aria-live="polite"></h2>
+      <p id="sub"></p>
+      <div class="layers" id="layers"></div>
+    </div>
+    <ol class="list" id="list"></ol>
+  </section>
+</div>
+
+<script>
+(async function () {
+  const D = await (await fetch('data.json')).json();
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString('en-US');
+  const pl = (n, w) => `${fmt(n)} ${n === 1 ? w.replace(/s$/, '') : w}`;
+  const L = D.labels;
+  const P = D.plants;
+  const MAX_LAYERS = 6;
+  const ANGLES = [15, 75, 0, 45, 30, 60];
+  const state = { show: 'species', group: 'county', species: '', form: '', place: '', ptype: '', measure: 'plants', mode: 'dots', scale: 'shared', hot: null, sel: [] };
+  $('note').textContent = `Prototype · ${D.projects.filter((p) => !p.gen).length} repo fixture projects + ${D.projects.filter((p) => p.gen).length} generated ones`;
+
+  // ---- controls
+  const spIndex = {};
+  const spOpts = Object.entries(P).sort((a, b) => (a[1].c || a[1].b).localeCompare(b[1].c || b[1].b));
+  $('spList').innerHTML = spOpts.map(([id, p]) => { const lab = `${p.c} (${p.b})`; spIndex[lab.toLowerCase()] = id; spIndex[p.b.toLowerCase()] = id; if (p.c) spIndex[p.c.toLowerCase()] = id; return `<option value="${lab}"></option>`; }).join('');
+  $('form').innerHTML += Object.entries(L.form).map(([k, v]) => `<option value="${k}">${v.toLowerCase()}</option>`).join('');
+  $('ptype').innerHTML += Object.entries(L.type).map(([k, v]) => `<option value="${k}">${v.toLowerCase()} projects</option>`).join('');
+  const has = (key) => new Set(D.projects.map((p) => p[key]));
+  const counties = [...has('county')].filter(Boolean).sort((a, b) => L.county[a].localeCompare(L.county[b]));
+  const ecos = [...has('eco')].filter(Boolean).sort((a, b) => L.eco[a].localeCompare(L.eco[b]));
+  $('place').innerHTML = '<option value="">all three states</option>'
+    + '<optgroup label="States">' + Object.entries(L.state).map(([k, v]) => `<option value="state:${k}">${v}</option>`).join('') + '</optgroup>'
+    + '<optgroup label="Named regions (config)"><option value="preset:norcal">Northern California</option><option value="preset:socal">Southern California</option><option value="preset:wwa">Western Washington</option></optgroup>'
+    + '<optgroup label="Ecoregions">' + ecos.map((k) => `<option value="eco:${k}">${L.eco[k]}</option>`).join('') + '</optgroup>'
+    + '<optgroup label="Counties">' + counties.map((k) => `<option value="county:${k}">${L.county[k]}</option>`).join('') + '</optgroup>';
+
+  const PRESETS = {
+    norcal: { label: 'Northern California', test: (p) => p.state === 'CA' && p.loc[1] >= 37.2 },
+    socal: { label: 'Southern California', test: (p) => p.state === 'CA' && p.loc[1] < 35.0 },
+    wwa: { label: 'Western Washington', test: (p) => p.state === 'WA' && p.loc[0] < -121.3 },
+  };
+  function placeTest(v) {
+    if (!v) return () => true;
+    const [k, id] = v.split(':');
+    if (k === 'preset') return PRESETS[id].test;
+    return (p) => p[k] === id;
+  }
+  function placeLabel(v) {
+    if (!v) return 'WA, OR, and CA';
+    const [k, id] = v.split(':');
+    if (k === 'preset') return PRESETS[id].label;
+    return L[k][id];
+  }
+
+  // ---- query: one function feeds the list and the map
+  function run(s) {
+    const inPlace = placeTest(s.place);
+    const plantOk = (id) => P[id] && (!s.species || id === s.species) && (!s.form || P[id].f === s.form);
+    const plantFilter = !!(s.species || s.form);
+    const scope = [];
+    const projects = [];
+    for (const p of D.projects) {
+      if (!inPlace(p) || (s.ptype && p.type !== s.ptype)) continue;
+      scope.push(p);
+      const matched = Object.entries(p.q).filter(([id]) => plantOk(id));
+      if (plantFilter && !matched.length) continue;
+      projects.push({ p, matched, qty: matched.reduce((a, [, v]) => a + v, 0) });
+    }
+    const sp = {};
+    for (const r of projects) for (const [id, v] of r.matched) { (sp[id] ||= { id, projects: 0, plants: 0 }); sp[id].projects++; sp[id].plants += v; }
+    const pls = {};
+    for (const r of projects) { const k = r.p[s.group]; if (!k) continue; (pls[k] ||= { id: k, projects: 0, plants: 0 }); pls[k].projects++; pls[k].plants += r.qty; }
+    const by = (a, b) => (b[s.measure] - a[s.measure]) || (b.plants - a.plants) || (b.projects - a.projects);
+    return {
+      scope, projects,
+      species: Object.values(sp).sort(by),
+      places: Object.values(pls).sort(by),
+      projectsRanked: projects.map((r) => ({ id: r.p.id, r, plants: r.qty, n: r.matched.length })),
+    };
+  }
+
+  // ---- layers: rows the reader clicked, each its own color
+  const keyOf = (kind, id, group) => kind === 'place' ? `place:${group}:${id}` : `${kind}:${id}`;
+  function freeColor() { const used = new Set(state.sel.map((l) => l.c)); for (let i = 1; i <= MAX_LAYERS; i++) if (!used.has(i)) return i; return 0; }
+  function labelOf(l) {
+    if (l.kind === 'species') return P[l.id].c || P[l.id].b;
+    if (l.kind === 'project') return D.projects.find((p) => p.id === l.id).name;
+    return L[l.group][l.id];
+  }
+  function toggle(kind, id) {
+    const k = keyOf(kind, id, state.group);
+    const i = state.sel.findIndex((l) => l.key === k);
+    if (i >= 0) { state.sel.splice(i, 1); return ''; }
+    if (state.sel.length >= MAX_LAYERS) return `Up to ${MAX_LAYERS} layers. Remove one to add another.`;
+    state.sel.push({ key: k, kind, id, group: state.group, c: freeColor() });
+    return '';
+  }
+  // what a layer draws, under the current question
+  function layerItems(l, R) {
+    const m = state.measure;
+    if (l.kind === 'species') return R.scope.filter((p) => p.q[l.id] != null).map((p) => ({ p, w: m === 'plants' ? p.q[l.id] : 1 }));
+    if (l.kind === 'place') return R.projects.filter((r) => r.p[l.group] === l.id).map((r) => ({ p: r.p, w: m === 'plants' ? r.qty : 1 }));
+    const r = R.projects.find((x) => x.p.id === l.id); const p = r ? r.p : D.projects.find((x) => x.id === l.id);
+    return [{ p, w: m === 'plants' ? (r ? r.qty : Object.values(p.q).reduce((a, b) => a + b, 0)) : 1 }];
+  }
+
+  // ---- results list
+  function sentence(s, R) {
+    const form = s.form ? L.form[s.form].toLowerCase() : '';
+    const sp = s.species ? (P[s.species].c || P[s.species].b) : '';
+    const where = placeLabel(s.place);
+    const type = s.ptype ? `${L.type[s.ptype].toLowerCase()} ` : '';
+    const what = sp || (form ? `${form} species` : 'species');
+    if (s.show === 'species') return `${pl(R.species.length, (form ? form + ' ' : '') + 'species')} on ${pl(R.projects.length, type + 'projects')} in ${where}`;
+    if (s.show === 'projects') return `${pl(R.projects.length, type + 'projects')} in ${where}${s.species || s.form ? ` using ${what}` : ''}`;
+    const g = { county: 'counties', eco: 'ecoregions', state: 'states' }[s.group];
+    return `${pl(R.places.length, g)} in ${where} where ${type ? type + 'projects use ' : 'we use '}${what === 'species' ? 'any species' : what}`;
+  }
+  const lc = (c) => `--lc: var(--l${c}); --lc50: var(--l${c}-50)`;
+  function render(msg) {
+    const s = state;
+    const R = run(s);
+    state.R = R;
+    $('pGroup').hidden = s.show !== 'places';
+    for (const [id, on] of [['pSpecies', !!s.species], ['pForm', !!s.form], ['pPlace', !!s.place], ['pType', !!s.ptype]]) $(id).classList.toggle('set', on);
+    $('spClear').hidden = !s.species;
+    $('headline').textContent = sentence(s, R);
+    $('sub').innerHTML = msg ? `<span class="toast">${msg}</span>` : `Ranked by ${s.measure === 'plants' ? 'plants planted' : 'number of projects'}. Click rows to put them on the map as layers (up to ${MAX_LAYERS}).`;
+    $('layers').innerHTML = s.sel.length ? s.sel.map((l) => `<span class="chip"><span class="sw" style="background:var(--l${l.c})"></span><span class="lbl">${labelOf(l)}</span><button type="button" data-rm="${l.key}" aria-label="Remove layer ${labelOf(l)}">×</button></span>`).join('') + '<button type="button" class="linkbtn" id="clearLayers">Clear layers</button>' : '';
+    const selByKey = Object.fromEntries(s.sel.map((l) => [l.key, l]));
+    const m = s.measure;
+    const rowOpen = (kind, id, i) => { const l = selByKey[keyOf(kind, id, s.group)]; return `<li class="row" tabindex="0" role="button" aria-pressed="${!!l}" data-kind="${kind}" data-id="${id}"${l ? ` style="${lc(l.c)}"` : ''}><span class="n">${l ? `<span class="sw" style="background:var(--l${l.c})"></span>` : i + 1}</span>`; };
+    let rows = [];
+    if (s.show === 'species') {
+      const max = Math.max(1, ...R.species.map((x) => x[m]));
+      rows = R.species.map((x, i) => { const p = P[x.id]; return `${rowOpen('species', x.id, i)}<span class="t">${p.c || p.b}<em>${p.b}</em></span><span class="bar"><i style="width:${(100 * x[m] / max).toFixed(1)}%"></i></span><span class="f"><span class="badge">${L.form[p.f] || '—'}</span><strong>${pl(x[m], m === 'plants' ? 'plants' : 'projects')}</strong> · ${pl(m === 'plants' ? x.projects : x.plants, m === 'plants' ? 'projects' : 'plants')}</span></li>`; });
+    } else if (s.show === 'projects') {
+      const ranked = [...R.projectsRanked].sort(m === 'plants' ? (a, b) => (b.plants - a.plants) || (b.n - a.n) : (a, b) => (b.n - a.n) || (b.plants - a.plants));
+      const key = m === 'plants' ? 'plants' : 'n';
+      const max = Math.max(1, ...ranked.map((x) => x[key]));
+      rows = ranked.map((x, i) => { const p = x.r.p; return `${rowOpen('project', p.id, i)}<span class="t">${p.name}</span><span class="bar"><i style="width:${(100 * x[key] / max).toFixed(1)}%"></i></span><span class="f">${L.type[p.type] || ''} · ${p.place} · <strong>${pl(x.plants, 'plants')}</strong> of <strong>${pl(x.n, 'matching species')}</strong></span></li>`; });
+    } else {
+      const max = Math.max(1, ...R.places.map((x) => x[m]));
+      rows = R.places.map((x, i) => `${rowOpen('place', x.id, i)}<span class="t">${L[s.group][x.id]}</span><span class="bar"><i style="width:${(100 * x[m] / max).toFixed(1)}%"></i></span><span class="f"><strong>${pl(x[m], m === 'plants' ? 'plants' : 'projects')}</strong> · ${pl(m === 'plants' ? x.projects : x.plants, m === 'plants' ? 'projects' : 'plants')}</span></li>`);
+    }
+    const list = $('list');
+    const top = list.scrollTop;
+    list.innerHTML = rows.length ? rows.slice(0, 200).join('') : '<li class="empty">Nothing matches this question. Loosen one of the choices above.</li>';
+    list.scrollTop = top;
+    frame(R);
+    draw();
+  }
+
+  // ---- map
+  const cv = $('map'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = 1, view = null, lastFrameKey = '';
+  const K = Math.cos(42 * Math.PI / 180);
+  function frame(R) {
+    const key = state.place + '|' + R.projects.length;
+    if (key === lastFrameKey && view) return;
+    lastFrameKey = key;
+    const pts = R.projects.map((r) => r.p.loc);
+    let b;
+    if (!state.place || pts.length < 2) b = [-124.9, 32.4, -116.4, 49.1];
+    else {
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      const padX = Math.max(0.8, (b[2] - b[0]) * 0.25), padY = Math.max(0.6, (b[3] - b[1]) * 0.25);
+      b = [b[0] - padX, b[1] - padY, b[2] + padX, b[3] + padY];
+    }
+    view = b;
+  }
+  function proj() {
+    const [w, s, e, n] = view;
+    const sx = (W - 40) / ((e - w) * K), sy = (H - 40) / (n - s), sc = Math.min(sx, sy);
+    const ox = (W - (e - w) * K * sc) / 2, oy = (H - (n - s) * sc) / 2;
+    return { f: (lon, lat) => [ox + (lon - w) * K * sc, oy + (n - lat) * sc], sc };
+  }
+  function resize() {
+    const r = $('mapwrap').getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+
+  // land mask as a bitmap, so each grid point is one array lookup
+  let mask = null, maskW = 0;
+  function buildMask(landPath) {
+    const oc = document.createElement('canvas'); maskW = Math.ceil(W); oc.width = maskW; oc.height = Math.ceil(H);
+    const o = oc.getContext('2d'); o.fillStyle = '#000'; o.fill(landPath, 'evenodd');
+    const a = o.getImageData(0, 0, oc.width, oc.height).data; mask = new Uint8Array(oc.width * oc.height);
+    for (let i = 0; i < mask.length; i++) mask[i] = a[i * 4 + 3] > 127 ? 1 : 0;
+  }
+  const onLand = (x, y) => { const xi = x | 0, yi = y | 0; if (xi < 0 || yi < 0 || xi >= maskW || yi >= H) return false; return mask[yi * maskW + xi] === 1; };
+
+  // one halftone screen: a hex lattice rotated by `angle`, dot area proportional to smoothed density
+  function screen(pts, angle, pitch, h) {
+    const h2 = 2 * h * h, cut = 3 * h, cell = cut;
+    const grid = new Map();
+    for (const p of pts) { const k = ((p[0] / cell) | 0) + ',' + ((p[1] / cell) | 0); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+    const rad = angle * Math.PI / 180, ca = Math.cos(rad), sa = Math.sin(rad);
+    const rowH = pitch * Math.sqrt(3) / 2, R = Math.hypot(W, H) / 2 + pitch, cx = W / 2, cy = H / 2;
+    const out = []; let vmax = 0;
+    for (let j = -Math.ceil(R / rowH); j * rowH <= R; j++) {
+      const off = (j & 1) ? pitch / 2 : 0;
+      for (let u = -R + off; u <= R; u += pitch) {
+        const v = j * rowH;
+        const x = cx + u * ca - v * sa, y = cy + u * sa + v * ca;
+        if (x < 0 || y < 0 || x >= W || y >= H || !onLand(x, y)) continue;
+        let d = 0;
+        const gx = (x / cell) | 0, gy = (y / cell) | 0;
+        for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) {
+          const bucket = grid.get(a + ',' + b); if (!bucket) continue;
+          for (const [px, py, w] of bucket) { const dx = x - px, dy = y - py; const dd = dx * dx + dy * dy; if (dd < cut * cut) d += w * Math.exp(-dd / h2); }
+        }
+        out.push([x, y, d]); if (d > vmax) vmax = d;
+      }
+    }
+    return { cells: out, vmax };
+  }
+
+  function draw() {
+    if (!view || !W || !state.R) return;
+    const { f, sc } = proj();
+    const R = state.R;
+    const ink = css('--ink'), ink2 = css('--ink-2');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = css('--paper-2'); ctx.fillRect(0, 0, W, H);
+    const land = new Path2D();
+    for (const st of D.states) for (const ring of st.rings) { ring.forEach(([x, y], i) => { const [a, b] = f(x, y); i ? land.lineTo(a, b) : land.moveTo(a, b); }); land.closePath(); }
+    ctx.fillStyle = css('--land'); ctx.fill(land, 'evenodd');
+    buildMask(land);
+
+    // layers to draw: selected rows, plus the hovered row as a preview; with none, the whole question in ink
+    const layers = state.sel.map((l) => ({ ...l, color: css(`--l${l.c}`), items: layerItems(l, R), label: labelOf(l) }));
+    const h = state.hot;
+    if (h && !state.sel.some((l) => l.key === keyOf(h.kind, h.id, state.group))) {
+      const l = { kind: h.kind, id: h.id, group: state.group, c: freeColor() || 1 };
+      layers.push({ ...l, color: css(`--l${l.c}`), items: layerItems(l, R), label: labelOf(l), preview: true });
+    }
+    const base = !layers.length;
+    if (base) layers.push({ color: ink, items: R.projects.map((r) => ({ p: r.p, w: state.measure === 'plants' ? r.qty : 1 })), label: 'Whole question', base: true });
+
+    const kmPerPx = 111 / sc;
+    const bwKm = Math.max(12, Math.min(60, 22 * kmPerPx / 2.3));
+    const hpx = bwKm / kmPerPx;
+    const pitch = layers.length > 1 ? 9 : 8;
+    let legend = '';
+    if (state.mode === 'dots') {
+      // paper texture: faint dots everywhere on land, so empty reads as empty, not as missing
+      const tex = screen([], 45, 8, hpx);
+      ctx.fillStyle = ink2; ctx.globalAlpha = 0.28;
+      for (const [x, y] of tex.cells) { ctx.beginPath(); ctx.arc(x, y, 0.55, 0, 6.2832); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      const fields = layers.map((l, i) => screen(l.items.map((x) => { const [a, b] = f(x.p.loc[0], x.p.loc[1]); return [a, b, x.w]; }), l.base ? 0 : ANGLES[(l.c - 1) % 6], pitch, hpx));
+      const shared = Math.max(1e-9, ...fields.map((F) => F.vmax));
+      const rMax = pitch * (layers.length > 1 ? 0.46 : 0.52), floor = 0.035;
+      ctx.globalCompositeOperation = layers.length > 1 ? (isDark() ? 'screen' : 'multiply') : 'source-over';
+      fields.forEach((F, i) => {
+        const vmax = state.scale === 'shared' ? shared : Math.max(1e-9, F.vmax);
+        ctx.fillStyle = layers[i].color; ctx.globalAlpha = layers[i].preview ? 0.75 : 1;
+        for (const [x, y, v] of F.cells) {
+          const t = Math.sqrt(v / vmax); if (t < floor) continue;
+          ctx.beginPath(); ctx.arc(x, y, 0.6 + (rMax - 0.6) * Math.min(1, t), 0, 6.2832); ctx.fill();
+        }
+      });
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      const unit = state.measure === 'plants' ? 'plants' : 'projects';
+      const sz = (t) => (0.6 + (rMax - 0.6) * t) * 2;
+      legend = `<b>Dot size: ${unit} nearby, smoothed over about ${Math.round(bwKm)} km</b>
+        <span class="scale"><i style="width:2px;height:2px;opacity:.4"></i> none <i style="width:${sz(0.5)}px;height:${sz(0.5)}px"></i> some <i style="width:${sz(1)}px;height:${sz(1)}px"></i> most</span>`;
+    } else {
+      const all = layers.flatMap((l) => l.items.map((x) => x.w));
+      const gmax = Math.max(1, ...all);
+      const n = layers.length;
+      layers.forEach((l, li) => {
+        const lmax = Math.max(1, ...l.items.map((x) => x.w));
+        const vmax = state.scale === 'shared' ? gmax : lmax;
+        const ang = (li / n) * 2 * Math.PI, off = n > 1 ? 5 : 0;
+        for (const x of l.items) {
+          const [a0, b0] = f(x.p.loc[0], x.p.loc[1]);
+          const a = a0 + Math.cos(ang) * off, b = b0 + Math.sin(ang) * off;
+          ctx.beginPath(); ctx.arc(a, b, 3 + 11 * Math.sqrt(x.w / vmax), 0, 6.2832);
+          ctx.fillStyle = l.color; ctx.globalAlpha = l.preview ? 0.55 : 0.8; ctx.fill(); ctx.globalAlpha = 1;
+          ctx.strokeStyle = css('--paper'); ctx.lineWidth = 1; ctx.stroke();
+        }
+      });
+      legend = `<b>Circle size: ${state.measure === 'plants' ? 'plants on the project' : 'one per project'}</b>`;
+    }
+    ctx.strokeStyle = css('--rule'); ctx.lineWidth = 1; ctx.stroke(land);
+    legend += base
+      ? `<span>All ${pl(layers[0].items.length, 'matching projects')}. Click list rows to compare them as layers.</span>`
+      : layers.map((l) => `<span class="lyr"><span class="sw" style="background:${l.color}"></span>${l.label}${l.preview ? ' (preview)' : ''} · ${pl(l.items.length, 'projects')}</span>`).join('');
+    if (!base && layers.length > 1) legend += `<span class="seg" role="group" aria-label="Dot scale"><button type="button" data-scale="shared" aria-pressed="${state.scale === 'shared'}">One scale for all</button><button type="button" data-scale="each" aria-pressed="${state.scale === 'each'}">Each layer its own</button></span>`;
+    $('legend').innerHTML = legend;
+  }
+  $('legend').addEventListener('click', (e) => { const b = e.target.closest('[data-scale]'); if (!b) return; state.scale = b.dataset.scale; draw(); });
+
+  // map hover: projects near the pointer
+  cv.addEventListener('pointermove', (e) => {
+    if (!state.R || !view) return;
+    const r = cv.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
+    const { f } = proj();
+    const near = state.R.projects.map((q) => { const [a, b] = f(q.p.loc[0], q.p.loc[1]); return { q, d: Math.hypot(a - x, b - y) }; }).filter((o) => o.d < 18).sort((a, b) => a.d - b.d);
+    const tip = $('tip');
+    if (!near.length) { tip.style.display = 'none'; return; }
+    tip.innerHTML = near.slice(0, 4).map(({ q }) => `<b>${q.p.name}</b>${q.p.place} · ${pl(q.qty, 'matching plants')}`).join('<br>') + (near.length > 4 ? `<br>and ${near.length - 4} more nearby` : '');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(x + 14, W - 230) + 'px'; tip.style.top = Math.min(y + 14, H - 140) + 'px';
+  });
+  cv.addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
+
+  // ---- list interaction
+  const list = $('list');
+  let hoverTimer = 0;
+  list.addEventListener('pointerover', (e) => { const li = e.target.closest('.row'); if (!li) return; clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { state.hot = { kind: li.dataset.kind, id: li.dataset.id }; draw(); }, 60); });
+  list.addEventListener('pointerleave', () => { clearTimeout(hoverTimer); state.hot = null; draw(); });
+  function activate(li) { const msg = toggle(li.dataset.kind, li.dataset.id); state.hot = null; render(msg); }
+  list.addEventListener('click', (e) => { const li = e.target.closest('.row'); if (li) activate(li); });
+  list.addEventListener('keydown', (e) => { const li = e.target.closest('.row'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); activate(li); } });
+  $('layers').addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { state.sel = state.sel.filter((l) => l.key !== rm.dataset.rm); render(); }
+    if (e.target.id === 'clearLayers') { state.sel = []; render(); }
+  });
+
+  // ---- control wiring
+  function setSpecies(id) { state.species = id || ''; $('species').value = id ? `${P[id].c} (${P[id].b})` : ''; }
+  function sync() { $('show').value = state.show; $('group').value = state.group; $('form').value = state.form; $('place').value = state.place; $('ptype').value = state.ptype; $('measure').value = state.measure; setSpecies(state.species); }
+  $('show').onchange = (e) => { state.show = e.target.value; render(); };
+  $('group').onchange = (e) => { state.group = e.target.value; render(); };
+  $('form').onchange = (e) => { state.form = e.target.value; render(); };
+  $('place').onchange = (e) => { state.place = e.target.value; render(); };
+  $('ptype').onchange = (e) => { state.ptype = e.target.value; render(); };
+  $('measure').onchange = (e) => { state.measure = e.target.value; render(); };
+  $('species').addEventListener('change', (e) => {
+    const id = spIndex[e.target.value.trim().toLowerCase()];
+    if (id) { state.species = id; if (state.show === 'species') state.show = 'places'; sync(); render(); }
+    else if (!e.target.value.trim()) { state.species = ''; render(); }
+  });
+  $('spClear').onclick = () => { state.species = ''; if (state.show === 'places') state.show = 'species'; sync(); render(); };
+  $('mDots').onclick = () => { state.mode = 'dots'; $('mDots').setAttribute('aria-pressed', 'true'); $('mPins').setAttribute('aria-pressed', 'false'); draw(); };
+  $('mPins').onclick = () => { state.mode = 'pins'; $('mPins').setAttribute('aria-pressed', 'true'); $('mDots').setAttribute('aria-pressed', 'false'); draw(); };
+  const base = { show: 'species', group: 'county', species: '', form: '', place: '', ptype: '', measure: 'plants', scale: 'shared', sel: [] };
+  const sp = (id, c) => ({ key: `species:${id}`, kind: 'species', id, group: 'county', c });
+  const TRIES = {
+    oak: { ...base, show: 'places', species: 'quercus-garryana' },
+    norcal: { ...base, form: 'shrub', place: 'preset:norcal', measure: 'projects' },
+    trees: () => { const R = run({ ...base, form: 'tree', measure: 'projects' }); return { ...base, form: 'tree', measure: 'projects', sel: R.species.slice(0, 3).map((x, i) => sp(x.id, i + 1)) }; },
+    metros: { ...base, show: 'places', measure: 'projects', sel: [['53033', 1], ['41051', 2], ['06037', 3]].map(([id, c]) => ({ key: `place:county:${id}`, kind: 'place', id, group: 'county', c })) },
+    reset: base,
+  };
+  document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => {
+    const t = TRIES[b.dataset.try]; const v = typeof t === 'function' ? t() : t;
+    Object.assign(state, v, { hot: null, sel: v.sel.map((l) => ({ ...l })) }); lastFrameKey = ''; sync(); render();
+  }));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  new ResizeObserver(resize).observe($('mapwrap'));
+  { const v = TRIES.trees(); Object.assign(state, v); sync(); render(); resize(); }
+})();
+</script>
+</body>
+</html>

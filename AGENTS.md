@@ -7,7 +7,10 @@ Rules for anyone, person or agent, changing this repo.
 - [`docs/README.md`](docs/README.md): what is built.
 - [`spec/v1/README.md`](spec/v1/README.md): what isn't built yet (the
   carried-forward v1 parts); [`spec/v1.0.0/README.md`](spec/v1.0.0/README.md):
-  the Plant Atlas milestones, all built.
+  the Plant Atlas milestones, all built;
+  [`spec/v1.1.0/README.md`](spec/v1.1.0/README.md): the question-bar Atlas,
+  not built yet (its reference prototype is in
+  [`tests/fixtures/atlas-prototype/`](tests/fixtures/atlas-prototype/README.md)).
 - [`docs/decisions.md`](docs/decisions.md): the principles (P1–P11) and
   every decision since.
 
