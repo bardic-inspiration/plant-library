@@ -191,6 +191,10 @@ export interface ScheduleLine {
   plant?: PlantData;
   parts?: [string, 'i' | 'r' | 't'][];
   url?: string;
+  /** The plant's key, which the detail modal opens in place. */
+  key?: string;
+  /** For a name the library doesn't hold, the Add plant form. */
+  add?: string;
   /** The unsourced name, or the ref. */
   text: string;
 }
@@ -202,7 +206,7 @@ export function scheduleLines(items: readonly PlantListItem[], byKey: ReadonlyMa
     const target = k ? byKey.get(k) : undefined;
     const plant = target?.entry.type === 'plant' ? (target.entry.data as unknown as PlantData) : undefined;
     const text = typeof item.plant === 'string' ? item.plant : k ?? '';
-    return plant ? { item, plant, parts: nameSegments(plant), url: url(`${k}/`), text } : { item, text };
+    return plant ? { item, plant, parts: nameSegments(plant), url: url(`${k}/`), key: k, text } : { item, text };
   });
 }
 

@@ -20,6 +20,15 @@ export function samplePages(dist: string): string[] {
     const used = readdirSync(plants).sort().find((id) => readFileSync(join(plants, id, 'index.html'), 'utf8').includes('id="used-heading"'));
     if (used && !pages.includes(`plant/${used}/`)) pages.push(`plant/${used}/`);
   }
+  // The Atlas with a detail modal open (spec/v1.0.0 A4): a plant used on projects, over a filtered Atlas as a shared URL gives it, and a project.
+  const views = (type: string) => {
+    const dir = join(dist, 'data', type);
+    return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.view.json')).sort() : [];
+  };
+  const usedView = views('plant').find((f) => (JSON.parse(readFileSync(join(dist, 'data', 'plant', f), 'utf8')) as { usedOn?: object }).usedOn);
+  if (usedView) pages.push(`?geo.state=WA&detail=plant/${usedView.replace(/\.view\.json$/, '')}`);
+  const projectView = views('project')[0];
+  if (projectView) pages.push(`?detail=project/${projectView.replace(/\.view\.json$/, '')}`);
   // A palette page with its location map, when any palette's site has a location.
   const palettes = join(dist, 'palette');
   if (existsSync(palettes)) {

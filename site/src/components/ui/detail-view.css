@@ -1,0 +1,161 @@
+/* A plant's or project's detail sections (DetailView.tsx), on the standalone pages and in the Atlas's detail modal alike. */
+@layer components {
+  .detail-view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xl);
+  }
+
+  .detail-modal .detail-view {
+    gap: var(--space-lg);
+  }
+
+  .detail-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .detail-intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .detail-view .common-names {
+    font-size: var(--size-h3);
+    font-weight: var(--weight-strong);
+  }
+
+  .detail-modal .detail-view .common-names {
+    font-size: var(--size-body);
+  }
+
+  .detail-view .synonyms,
+  .detail-view .citation {
+    font-size: var(--size-small);
+  }
+
+  .detail-head2 {
+    font-size: var(--size-h3);
+    padding-block-end: var(--space-xs);
+    border-block-end: var(--border);
+    margin-block-end: var(--space-md);
+  }
+
+  .detail-subhead {
+    font-size: var(--size-label);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    margin-block: var(--space-md) var(--space-xs);
+  }
+
+  .trait-group .detail-subhead {
+    margin-block-start: var(--none);
+  }
+
+  .trait-group + .trait-group {
+    margin-block-start: var(--space-lg);
+  }
+
+  .detail-gallery ul {
+    display: flex;
+    gap: var(--space-md);
+    overflow-x: auto;
+  }
+
+  .detail-gallery figure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs);
+  }
+
+  .detail-gallery img {
+    block-size: var(--gallery-height);
+    inline-size: auto;
+    max-inline-size: none;
+    border: var(--border);
+  }
+
+  .detail-gallery figcaption {
+    font-size: var(--size-label);
+    max-inline-size: var(--measure);
+  }
+
+  .detail-view .traits,
+  .detail-view .used-on,
+  .detail-view .facts {
+    inline-size: var(--full);
+    max-inline-size: var(--measure);
+  }
+
+  .detail-view .traits th,
+  .detail-view .facts th {
+    inline-size: 35%;
+  }
+
+  .detail-view .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .used-map {
+    margin-block-start: var(--space-md);
+  }
+
+  .used-note,
+  .detail-view .sample {
+    font-size: var(--size-small);
+    margin-block-start: var(--space-xs);
+  }
+
+  .bloom-calendar {
+    margin-block-end: var(--space-xs);
+  }
+
+  .detail-view .own,
+  .trait-note {
+    font-size: var(--size-small);
+  }
+
+  .trait-note {
+    margin-block-start: var(--space-xxs);
+  }
+
+  .detail-view .sources,
+  .detail-view .notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .source-name {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
+    font-weight: var(--weight-strong);
+  }
+
+  .mixes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-lg);
+    margin-block: var(--space-md);
+  }
+
+  .mix li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-lg);
+    min-inline-size: var(--mix-min);
+  }
+
+  /* In the modal, a schedule's plant names and a used-on project are touch targets. */
+  .detail-modal .schedule th a,
+  .detail-modal .used-on th a,
+  .detail-modal .companions a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-size);
+  }
+}

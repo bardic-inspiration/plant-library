@@ -1,8 +1,12 @@
 import type { ScheduleLine } from '../../../../lib/build-data';
+import type { PlantData } from '../../../../lib/types';
 import { PlantName } from './PlantName';
 import { label, vocabList } from '../../lib/vocab';
 
 const number = new Intl.NumberFormat('en-US');
+
+/** A schedule line: a plant cut to what the schedule shows, so a detail view (lib/detail-view.ts) can carry it. */
+export type ScheduleRow = Omit<ScheduleLine, 'plant'> & { plant?: Pick<PlantData, 'form' | 'commonNames'> };
 
 /**
  * A plant list as a schedule: one table per form in vocabulary order, names
@@ -10,9 +14,11 @@ const number = new Intl.NumberFormat('en-US');
  * list order. The quantity column shows when any line has a quantity (a
  * project's always do), and the size, spacing, and note columns when any
  * line has one. With `addPlant`, a name the library doesn't hold links to
- * the Add plant form.
+ * the Add plant form, as does a line carrying its own `add` link. A plant's
+ * link carries `data-detail`, so in the Atlas's detail modal it opens that
+ * plant in place.
  */
-export function Schedule({ lines, empty, quantity = lines.some((l) => l.item.quantity !== undefined), addPlant }: { lines: ScheduleLine[]; empty: string; quantity?: boolean; addPlant?: (name: string) => string }) {
+export function Schedule({ lines, empty, quantity = lines.some((l) => l.item.quantity !== undefined), addPlant }: { lines: ScheduleRow[]; empty: string; quantity?: boolean; addPlant?: (name: string) => string }) {
   if (!lines.length) return <p>{empty}</p>;
   const groups = [
     ...vocabList('form').map((f) => ({ id: f.id, title: label('form', f.id), lines: lines.filter((l) => l.plant?.form === f.id) })),
@@ -41,16 +47,16 @@ export function Schedule({ lines, empty, quantity = lines.some((l) => l.item.qua
                   <tr>
                     <th scope="row">
                       {l.url ? (
-                        <a href={l.url}>
+                        <a href={l.url} data-detail={l.key}>
                           <PlantName parts={l.parts} fallback={l.text} />
                         </a>
                       ) : (
                         <>
                           {l.text}
-                          {addPlant && (
+                          {(addPlant || l.add) && (
                             <>
                               {' '}
-                              <a class="schedule-add" href={addPlant(l.text)}>
+                              <a class="schedule-add" href={addPlant ? addPlant(l.text) : l.add}>
                                 Add plant<span class="visually-hidden">: {l.text}</span>
                               </a>
                             </>

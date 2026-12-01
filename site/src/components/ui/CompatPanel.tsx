@@ -7,6 +7,8 @@ export interface CompatPlant {
   name: string;
   parts?: [string, 'i' | 'r' | 't'][];
   url: string;
+  /** The plant's key, which the detail modal opens in place. */
+  detail?: string;
 }
 
 const valueLabel: ValueLabel = (axis, v) => (AXIS_VOCAB[axis] ? label(AXIS_VOCAB[axis]!, v) : v);
@@ -69,7 +71,7 @@ export function CompatPanel({ compat, plants, site, idPrefix = 'compat' }: { com
                         <tr class={odd.has(p.key) ? 'is-conflict' : undefined}>
                           <th scope="row">
                             {plant ? (
-                              <a href={plant.url}>
+                              <a href={plant.url} data-detail={plant.detail}>
                                 <PlantName parts={plant.parts} fallback={plant.name} />
                               </a>
                             ) : (

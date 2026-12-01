@@ -4,8 +4,9 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildData } from '../lib/build-data';
+import { detailView } from '../lib/detail-view';
 import type { Entry } from '../lib/types';
-import { DETAIL_STATE, detailDepth, entryDataUrl, entryLoader, parseDetail, withDetailDepth, type EntryFetch } from '../site/src/lib/detail';
+import { DETAIL_STATE, detailDepth, detailViewUrl, entryDataUrl, entryLoader, parseDetail, withDetailDepth, type EntryFetch } from '../site/src/lib/detail';
 import { DetailModal } from '../site/src/components/ui/DetailModal';
 import { FIXTURES } from './helpers';
 
@@ -29,8 +30,8 @@ function fakeFetch(failing = new Set<string>()) {
     calls.push(u);
     if (u.endsWith('library.json')) return response(index);
     if (u.endsWith('map/style.json')) return response({ metadata: {} });
-    const m = /data\/(\w+\/[\w-]+)\.json$/.exec(u);
-    if (m && !failing.has(m[1]) && entries.has(m[1])) return response(entries.get(m[1]));
+    const m = /data\/(\w+\/[\w-]+)(\.view)?\.json$/.exec(u);
+    if (m && !failing.has(m[1]) && entries.has(m[1])) return response(m[2] ? detailView(m[1], data) : entries.get(m[1]));
     return response(null, false, 404);
   });
   return { fn, calls };
@@ -95,7 +96,7 @@ describe('the detail modal', () => {
     const draw = (k: string) =>
       act(() =>
         render(
-          h(DetailModal, { detailKey: k, record: records.get(k), loader, onClose, returnFocus: () => opener, children: (e: Entry) => h('p', { class: 'body' }, e.summary) }),
+          h(DetailModal<Entry>, { detailKey: k, record: records.get(k), loader, onClose, returnFocus: () => opener, children: (e: Entry) => h('p', { class: 'body' }, e.summary) }),
           root,
         ),
       );
@@ -140,10 +141,11 @@ describe('the detail modal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     d.querySelector<HTMLButtonElement>('.detail-close')!.click();
     expect(onClose).toHaveBeenCalledTimes(3);
-    // The dialog never closes itself; the Atlas unmounts it.
+    // The dialog's own cancel (Escape with focus outside its content) asks to close too, but the dialog never closes itself; the Atlas unmounts it.
     const cancel = new Event('cancel', { cancelable: true });
     d.dispatchEvent(cancel);
     expect(cancel.defaultPrevented).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(4);
     expect(d.open).toBe(true);
   });
 
@@ -303,20 +305,20 @@ describe('the Atlas with the modal', () => {
     expect(el.querySelector('dialog')).toBeNull();
   });
 
-  it('fetches the full entry only when the modal opens, and once per session', async () => {
+  it('fetches the entry’s detail view only when the modal opens, and once per session', async () => {
     const el = await mountAtlas('');
     const dataCalls = () => fetchMock.calls.filter((u) => u.includes('/data/'));
     expect(dataCalls()).toEqual([]);
     const row = () => el.querySelector<HTMLAnchorElement>(`.atlas-row-species[data-key="${PLANT}"] .atlas-row-name`)!;
     act(() => row().click());
     await flush();
-    expect(dataCalls()).toEqual([entryDataUrl(PLANT)]);
+    expect(dataCalls()).toEqual([detailViewUrl(PLANT)]);
     act(() => el.querySelector<HTMLButtonElement>('dialog .detail-close')!.click());
     await flush();
     act(() => row().click());
     await flush();
     expect(el.querySelector('dialog .detail-skeleton')).toBeNull();
-    expect(dataCalls()).toEqual([entryDataUrl(PLANT)]);
+    expect(dataCalls()).toEqual([detailViewUrl(PLANT)]);
   });
 });
 

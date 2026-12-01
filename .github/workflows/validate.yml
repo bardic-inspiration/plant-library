@@ -2,16 +2,20 @@ name: validate
 
 on:
   pull_request:
+    # `labeled` too, so adding `milestone` to an open PR runs the accessibility check and walkthroughs.
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
 
-concurrency:
-  group: validate-${{ github.head_ref }}
-  cancel-in-progress: true
-
 jobs:
   validate:
+    # Of the label events, only adding `milestone` runs it again; other labels (the labeler's lane labels) leave the running check alone.
+    if: github.event.action != 'labeled' || github.event.label.name == 'milestone'
+    # At job level, so a skipped label event never cancels the running check.
+    concurrency:
+      group: validate-${{ github.head_ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

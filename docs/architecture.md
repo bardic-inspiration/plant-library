@@ -48,7 +48,8 @@ Dependabot proposes upgrades ([decisions.md](decisions.md)).
    once per process; the site's pages and the scripts share it.
 3. `npm run build:index` writes `site/public/library.json` (the lean
    index), every full entry to `site/public/data/<type>/<id>.json` (and each
-   plant list as a CSV schedule, `<id>.csv`, beside it), and
+   plant list as a CSV schedule, `<id>.csv`, and each plant's and project's
+   detail view, `<id>.view.json`, beside it), and
    copies `assets/` to `site/public/assets/`. It stops on any validation
    error. The output is sorted and has no timestamps, so two builds of the
    same content are byte-identical.
@@ -84,6 +85,10 @@ from `config/site.json`.
 `lib/` holds every rule; scripts are thin entry points. Client-safe modules
 (`names`, `derive`, `compat`, `compat-text`, `geo`, `zones`, `facets`, `filter`, `filter-tree`, `atlas-query`, `atlas-search`, `format`, `markdown`,
 `site`, `registry`, `citation`, `traits`, `map-style`, `map-data`, `glyphs`, `overlays`, `workspace`, `export`, `cutsheet`, `analysis`, `analysis-data`, `compare`, `submission`, `sniff`, `form`, `contribute`, `bundle`) have no Node imports, so the islands use them too.
+`detail-view` builds each plant's and project's detail view from the build's
+data, for its standalone page and for `build:index` to write as
+`data/<type>/<id>.view.json`; the Atlas's detail modal loads that file and
+imports only the module's types.
 
 ## Extending
 
