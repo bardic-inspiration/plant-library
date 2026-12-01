@@ -91,7 +91,7 @@ quantity listed), and `projectFeatures` in `lib/map-data.ts` turns the index
 into the map's GeoJSON: every project, or, in the map view, the projects
 `mapResults` draws for the results, with `quantity` and `size` (the square
 root of quantity over the largest drawn, D47). Points cluster up to zoom 11
-with a 48 px radius (`CLUSTER` in `lib/map-style.ts`). Clicking a cluster
+with a 64 px radius (`CLUSTER` in `lib/map-style.ts`, D79). Clicking a cluster
 zooms to where it splits; clicking a project opens a popup with its card,
 and the matching plants' quantity when it has one; the Atlas's concise
 popover gives the type and place, size, and matched quantity
@@ -255,8 +255,8 @@ A closed ring goes to `onArea`; the page writes it to `area`
 
 `lib/halftone.ts` (pure, client-safe, no dependencies) turns the active
 query's projects into a halftone dot density field (D76), which the Atlas
-draws in [Halftone mode](#halftone-mode); its legend and cell drill-down
-are not built yet (`spec/v1.0.0/map-graphics.md`). `binHalftone(projects, options)` takes
+draws in [Halftone mode](#halftone-mode), with its legend and cells
+([below](#halftone-legend-and-cells)). `binHalftone(projects, options)` takes
 each project's key, location, project type, and matching plants (key,
 quantity, form), and a zoom, encoding, and color mode:
 
@@ -432,8 +432,8 @@ the tokens), `config/overlays.json`, `lib/overlays.ts` and
 `site/src/islands/MapView.tsx`, `site/src/styles/tokens/map.css`, and
 `tests/map.test.ts`, which fails if a color in the style isn't a token,
 checks the halftone layer's place in the layer order, its inks, stroke,
-and radii from tokens, every ink at 3:1 against `--map-land`, and that fifty generated projects cluster at statewide zooms with no two
-marks overlapping, and `tests/overlays.test.ts`, which checks the registry,
+and radii from tokens, every ink at 3:1 against `--map-land`, and that fifty and 500 generated projects across WA, OR, and CA cluster at
+zooms 4–7 with every project drawn once and no two marks overlapping (D79), and `tests/overlays.test.ts`, which checks the registry,
 that a fixture overlay (`tests/fixtures/overlays/`) reaches the layer list
 with no code change, that overlay colors are tokens, that selectable
 overlays carry the pick layers, and that neighboring ecoregions differ.

@@ -209,37 +209,57 @@ describe('projects on the map', () => {
     }
   });
 
-  // The pilot's case: fifty projects at statewide zoom cluster without marks overlapping.
-  it('fifty generated projects cluster without overlapping marks at statewide zooms', () => {
-    let seed = 7;
+  /** `n` generated projects across WA, OR, and CA (metro clusters and statewide scatter), each inside a state. */
+  function generated(n: number, seed: number): GeoJSON.Feature<GeoJSON.Point, Record<string, never>>[] {
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const centers = [[47.6, -122.33, 0.4], [45.52, -122.68, 0.4], [37.77, -122.42, 0.5], [34.05, -118.25, 0.6], [44.5, -120.5, 2.5], [38.5, -121.5, 2.5]] as const;
     const layers = loadGeo(ROOT);
     const points: GeoJSON.Feature<GeoJSON.Point, Record<string, never>>[] = [];
-    while (points.length < 50) {
+    while (points.length < n) {
       const [lat0, lon0, spread] = centers[points.length % centers.length];
       const lat = lat0 + (rand() - 0.5) * spread;
       const lon = lon0 + (rand() - 0.5) * spread;
       if (deriveGeo({ lat, lon }, layers).state) points.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {} });
     }
+    return points;
+  }
+
+  /** Every mark drawn at zooms 4–7 clears every other, strokes included, and every project is drawn once; returns the marks per zoom. */
+  function clustersCleanly(points: GeoJSON.Feature<GeoJSON.Point, Record<string, never>>[]): Map<number, number> {
     // MapLibre runs supercluster with an 8192 extent and the radius scaled to it.
     const index = new Supercluster({ radius: CLUSTER.radius * 16, extent: 8192, maxZoom: CLUSTER.maxZoom }).load(points);
     const markRadius = t.num('--map-mark-radius') + t.num('--map-line-mark');
     const clusterRadius = (n: number) => (n >= CLUSTER.largeAt ? t.num('--map-cluster-radius-large') : t.num('--map-cluster-radius')) + t.num('--map-line-coast');
+    const counts = new Map<number, number>();
     for (const z of [4, 5, 6, 7]) {
       const size = 512 * 2 ** z;
-      const marks = index.getClusters([-180, -85, 180, 85], z).map((f) => {
+      const clusters = index.getClusters([-180, -85, 180, 85], z);
+      expect(clusters.reduce((n, f) => n + ((f.properties as { point_count?: number }).point_count ?? 1), 0), `zoom ${z}: every project is drawn once`).toBe(points.length);
+      const marks = clusters.map((f) => {
         const [lon, lat] = f.geometry.coordinates;
         const y = (0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI)) * size;
         const n = (f.properties as { point_count?: number }).point_count;
         return { x: ((lon + 180) / 360) * size, y, r: n ? clusterRadius(n) : markRadius };
       });
-      if (z <= 5) expect(marks.length, `zoom ${z} clusters`).toBeLessThan(50);
+      counts.set(z, marks.length);
       for (let i = 0; i < marks.length; i++)
         for (let j = i + 1; j < marks.length; j++) {
           const d = Math.hypot(marks[i].x - marks[j].x, marks[i].y - marks[j].y);
           expect(d, `zoom ${z}: marks ${i} and ${j}`).toBeGreaterThanOrEqual(marks[i].r + marks[j].r);
         }
     }
+    return counts;
+  }
+
+  // The pilot's case: fifty projects at statewide zoom cluster without marks overlapping.
+  it('fifty generated projects cluster without overlapping marks at statewide zooms', () => {
+    const counts = clustersCleanly(generated(50, 7));
+    for (const z of [4, 5]) expect(counts.get(z), `zoom ${z} clusters`).toBeLessThan(50);
+  });
+
+  // UX goal 5, as a fixed-set regression check (D79): 500 projects across WA, OR, and CA cluster with no overlapping marks at zooms 4–7.
+  it('500 generated projects cluster without overlapping marks at zooms 4–7', () => {
+    const counts = clustersCleanly(generated(500, 11));
+    for (const z of [4, 5, 6, 7]) expect(counts.get(z), `zoom ${z} clusters`).toBeLessThan(500);
   });
 });
