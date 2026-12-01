@@ -1,11 +1,15 @@
 /**
- * The Library's query: search, filters, and sort, held in the URL so any
- * view can be bookmarked and the list (`/`) and the map (`/map/`) share it;
- * the page is the view. Pure functions over the index, used by the island
- * and the tests.
+ * The v1 Library's query (search, filters, and sort, held in the URL), which
+ * the print view still reads for `?sheets=1&…`, and the translation of v1
+ * query parameters into the Atlas's (`legacyAtlasParams`), so old bookmarks
+ * and shared links land on the equivalent Atlas view. Pure functions over
+ * the index, used by the Atlas, the print view, and the tests.
  */
 import { url } from './site';
+import { bboxToArea, parseArea, parseBbox } from './spatial';
 import type { IndexFacet, IndexRecord, TypeRegistry } from './types';
+
+export { parseBbox };
 
 export interface Query {
   q: string;
@@ -66,16 +70,6 @@ export function serializeQuery(query: Query): string {
   return s ? `?${s}` : '';
 }
 
-/** The Library filtered by these values: `libraryUrl({ 'project.county': ['53033'] })`. Detail pages link facet values this way. */
-export function libraryUrl(filters: Record<string, string[]>): string {
-  return url() + serializeQuery({ ...emptyQuery(), filters });
-}
-
-/** The map view filtered by these values: what a region name on a detail page offers beside its Library link. */
-export function mapUrl(filters: Record<string, string[]>): string {
-  return url('map/') + serializeQuery({ ...emptyQuery(), filters });
-}
-
 /** The map's center ([lon, lat]) and zoom, held in the URL as `center=lon,lat` and `zoom`. */
 export interface MapPosition {
   center: [number, number];
@@ -96,15 +90,6 @@ export function mapPosition(query: Pick<Query, 'extra'>): MapPosition | undefine
 export function withMapPosition<Q extends Pick<Query, 'extra'>>(query: Q, pos: MapPosition): Q {
   const r = (n: number, d: number) => String(Number(n.toFixed(d)));
   return { ...query, extra: { ...query.extra, center: `${r(pos.center[0], 4)},${r(pos.center[1], 4)}`, zoom: r(pos.zoom, 2) } };
-}
-
-/** A `bbox` value, `west,south,east,north`, if it is a valid box: in range, with west < east and south < north. */
-export function parseBbox(v: string): Bounds | undefined {
-  const n = v.split(',').map((x) => (x.trim() === '' ? NaN : Number(x)));
-  if (n.length !== 4 || !n.every(Number.isFinite)) return undefined;
-  const [w, s, e, nn] = n;
-  if (w < -180 || e > 180 || s < -90 || nn > 90 || w >= e || s >= nn) return undefined;
-  return [w, s, e, nn];
 }
 
 /** A box as the URL holds it, rounded to about 10 m. */
@@ -173,7 +158,7 @@ export function pickedRegions(query: Pick<Query, 'filters'>, overlayFacets: Reco
   return [...new Set(regionKeys(overlayFacets).flatMap((k) => query.filters[k] ?? []))];
 }
 
-/** The same query on another view's page: `/` for the list, `/map/` for the map. The map position travels in the query string either way. */
+/** The same query on another view's page: `/` for the list, `/map/` for the map (which now redirects to the Atlas at `/`). The map position travels in the query string either way. */
 export function viewUrl(query: Query, view: 'list' | 'map'): string {
   return url(view === 'map' ? 'map/' : '') + serializeQuery(query);
 }
@@ -355,4 +340,68 @@ export function sortRecords(records: IndexRecord[], sortId: string, options: Sor
     }
     return String(a.sort.name ?? a.name).localeCompare(String(b.sort.name ?? b.name));
   });
+}
+
+/**
+ * v1 query parameters and the Atlas parameter each maps to
+ * (spec: v1.0.0 migration, Query parameter compatibility). A v1 project
+ * facet and the plant facet that reached the same region through the
+ * projects using a plant both become the one spatial filter.
+ */
+export const LEGACY_FILTER_PARAMS: Readonly<Record<string, string>> = {
+  'project.state': 'geo.state',
+  'plant.usedInState': 'geo.state',
+  'project.ecoregion': 'geo.ecoregion',
+  'plant.usedInEcoregion': 'geo.ecoregion',
+  'project.usesPlant': 'species',
+};
+
+/** v1 parameters dropped outright: the Atlas always shows Projects and Species together, and has one page (D46). */
+export const LEGACY_DROPPED_PARAMS: readonly string[] = ['type', 'view'];
+
+const PROJECT_KEY = /^project\/[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * A query string with every v1 parameter translated into the Atlas's, every
+ * other parameter kept in its order. Translated values join any the query
+ * already gives for the same key, without repeats.
+ *
+ * - `type` and `view` are dropped.
+ * - `bbox=w,s,e,n` becomes the rectangle as a Drawn area (`area`), unless an
+ *   `area` is given, which wins; an invalid box is dropped.
+ * - `project.state` / `plant.usedInState` become `geo.state`, and
+ *   `project.ecoregion` / `plant.usedInEcoregion` become `geo.ecoregion`.
+ * - `project.usesPlant=plant/<id>` becomes `species=plant/<id>`.
+ * - `plant.usedOn=project/<id>` opens that project's detail
+ *   (`detail=project/<id>`), the first one given, unless a `detail` is
+ *   already open; anything else under `plant.usedOn` is dropped.
+ */
+export function legacyAtlasParams(search: string | URLSearchParams | string[][]): URLSearchParams {
+  const params = new URLSearchParams(search);
+  const out = new URLSearchParams();
+  const seen = new Set<string>();
+  const add = (k: string, v: string) => {
+    const id = `${k}\u0000${v}`;
+    if (!v || seen.has(id)) return;
+    seen.add(id);
+    out.append(k, v);
+  };
+  let usedOn: string | undefined;
+  let bbox: string | undefined;
+  for (const [k, v] of params) {
+    if (LEGACY_DROPPED_PARAMS.includes(k)) continue;
+    if (k === 'bbox') bbox ??= v;
+    else if (k === 'plant.usedOn') {
+      if (!usedOn && PROJECT_KEY.test(v)) usedOn = v;
+    } else add(LEGACY_FILTER_PARAMS[k] ?? k, v);
+  }
+  if (bbox !== undefined && !parseArea(params.get('area') ?? undefined)) {
+    const area = bboxToArea(bbox);
+    if (area) {
+      out.delete('area');
+      out.set('area', area);
+    }
+  }
+  if (usedOn && !out.has('detail')) out.set('detail', usedOn);
+  return out;
 }

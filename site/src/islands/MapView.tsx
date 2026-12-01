@@ -2,9 +2,8 @@
  * The map component: MapLibre GL JS drawing the token-built style over the
  * PMTiles basemap, with the library's projects clustered on top. MapLibre is
  * imported only when the map scrolls into view, so pages without a map, and
- * a map page before the map is shown, never load it (P10). The map view
- * (`Library` with `view="map"`) draws the results with it, and the small
- * maps on detail pages draw a project's location or a plant's projects with
+ * a map page before the map is shown, never load it (P10). The Atlas
+ * draws its results with it, and the small maps on detail pages draw a project's location or a plant's projects with
  * it, `compact`: shorter, with no layer list or filter tools, and a page
  * scroll that passes over the map instead of zooming it.
  *
@@ -13,8 +12,8 @@
  * fetched and its layers added only when it is first switched on.
  *
  * Region filters: with `onPick`, clicking a region of a selectable overlay
- * that is on picks it (the Library turns that into a filter value, as the
- * tree would), and the regions the filters hold are drawn as picked. With
+ * that is on picks it (the Atlas turns that into a filter value, as the
+ * rail would), and the regions the filters hold are drawn as picked. With
  * `onBox`, the box tool draws a box to filter to, or takes the view as one.
  * Whenever the filters come to hold a region (and when the map opens with
  * them), the overlays that hold it switch on, so a picked region is always
@@ -121,8 +120,6 @@ export interface MapViewProps {
   box?: Bounds;
   /** Called with a box drawn or taken from the view, or undefined to clear it; without it there is no box tool. */
   onBox?: (box: Bounds | undefined) => void;
-  /** Called with the point clicked anywhere but on a mark: the workspace picks its site's location this way. */
-  onLocate?: (lon: number, lat: number) => void;
   /** A choropleth's figures for a region overlay: each region's use and the projects behind them; undefined when there are none to show. */
   use?: (overlay: OverlayMeta) => { regions: RegionUse[]; projects: number } | undefined;
   /** The Atlas frame: the canvas fills its container, and the layer list and legends float over it behind an Overlays button. */
@@ -210,7 +207,7 @@ function popupContent(rec: IndexRecord | undefined, p: { name: string; url: stri
   return body;
 }
 
-export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, selected, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools, cells, legend }: MapViewProps) {
+export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, use, fill = false, popup = 'card', highlight, selected, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools, cells, legend }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | undefined>(undefined);
   const added = useRef(new Map<string, Promise<void>>());
@@ -236,8 +233,8 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const hovered = useRef(onHover);
   hovered.current = onHover;
   // The click handler is set once, so it reads the current overlays and callbacks through a ref.
-  const live = useRef({ registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: false, mode, cells });
-  live.current = { registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: drawMode !== undefined, mode, cells };
+  const live = useRef({ registry, on, onPick, regionLabel, canPick, pickNoun, drawing: false, mode, cells });
+  live.current = { registry, on, onPick, regionLabel, canPick, pickNoun, drawing: drawMode !== undefined, mode, cells };
   const cellTip = useRef<{ remove(): void } | undefined>(undefined);
 
   useEffect(() => {
@@ -315,14 +312,11 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         });
         // A click on a region of a selectable overlay that is on picks it; one on a project or cluster doesn't.
         m.on('click', (e) => {
-          const { registry: reg, on: shown, onPick: pick, regionLabel: named, onLocate: locate, canPick: allowed, pickNoun: noun, drawing: busy } = live.current;
-          if (busy || (!pick && !locate)) return;
+          const { registry: reg, on: shown, onPick: pick, regionLabel: named, canPick: allowed, pickNoun: noun, drawing: busy } = live.current;
+          if (busy || !pick) return;
           const projectLayers = [PROJECT_LAYERS[0], PROJECT_LAYERS[2], PALETTE_LAYERS[0]].filter((l) => m.getLayer(l));
           if (projectLayers.length && m.queryRenderedFeatures(e.point, { layers: projectLayers }).length) return;
           if (live.current.mode === 'halftone' && live.current.cells?.at(e.lngLat.lng, e.lngLat.lat)) return;
-          // A click that isn't on a mark sets a location, when the map takes one.
-          if (locate) return locate(e.lngLat.lng, e.lngLat.lat);
-          if (!pick) return;
           const pickable = reg.filter((o) => o.selectable && shown.includes(o.id) && (!allowed || allowed(o)) && m.getLayer(pickLayer(o.id)));
           if (!pickable.length) return;
           const hits = m.queryRenderedFeatures(e.point, { layers: pickable.map((o) => pickLayer(o.id)) });

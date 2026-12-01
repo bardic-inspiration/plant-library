@@ -1,4 +1,4 @@
-/** The Library's search over the index, shared by the Library island and the workspace. */
+/** The v1 Library's search over the index, which the print view uses for a Library query's cut sheets. */
 import MiniSearch from 'minisearch';
 import type { IndexRecord, LibraryIndex } from '../../../lib/types';
 

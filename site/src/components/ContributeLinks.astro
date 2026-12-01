@@ -18,5 +18,5 @@ const links = [
 ].filter((l): l is { text: string; href: string } => Boolean(l));
 ---
 <p class="list-actions contribute-links">
-  {links.map((l) => <a class="workspace-link" href={l.href}>{l.text}</a>)}
+  {links.map((l) => <a class="action-link" href={l.href}>{l.text}</a>)}
 </p>

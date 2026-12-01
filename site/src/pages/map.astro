@@ -1,58 +1,26 @@
 ---
-import Base from '../layouts/Base.astro';
-import Library from '../islands/Library.tsx';
-import { Card } from '../components/ui/PlantCard';
-import { buildData } from '../../../lib/build-data';
+import { url, SITE_TITLE } from '../../../lib/site';
 
-// The map view: the Library with its results drawn. Without JavaScript the page is the list, with a note.
-const { index } = buildData();
-const records = [...index.records].sort((a, b) => String(a.sort.name).localeCompare(String(b.sort.name)));
+// The v1 map view is the Atlas at `/` now. This stub forwards every old `/map/` link there, keeping its query string
+// (translated by the Atlas, lib/filter.ts `legacyAtlasParams`) and its hash; without JavaScript the refresh lands on the Atlas.
+const atlas = url();
+const forward = `location.replace(${JSON.stringify(atlas)} + location.search + location.hash);`;
 ---
-<Base current="map" title="Map">
-  <h1 class="page-title">Map</h1>
-  <p class="intro">
-    The Library on a map: projects where they are, and plants through the projects that use them.
-    The filters and search are the list view's own.
-  </p>
-  <Library client:only="preact" view="map" />
-  <section id="library-fallback" aria-labelledby="all-heading">
-    <p class="fallback-note">The map needs JavaScript and WebGL. Every entry is listed below instead.</p>
-    <h2 id="all-heading" class="results-count">Every entry ({records.length})</h2>
-    {records.length === 0 ? (
-      <p>The library has no entries yet.</p>
-    ) : (
-      <ul role="list" class="card-grid">
-        {records.map((r) => <li><Card record={r} /></li>)}
-      </ul>
-    )}
-  </section>
-</Base>
-
-<style>
-  .page-title {
-    margin-block-end: var(--space-xs);
-  }
-
-  .intro {
-    margin-block-end: var(--space-lg);
-  }
-
-  #library-fallback {
-    margin-block-start: var(--space-lg);
-  }
-
-  .fallback-note {
-    margin-block-end: var(--space-md);
-  }
-
-  #library-fallback .results-count {
-    font-size: var(--size-h3);
-    margin-block-end: var(--space-md);
-  }
-
-  #library-fallback .card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), var(--full)), 1fr));
-    gap: var(--grid-gap);
-  }
-</style>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moved to the Atlas · {SITE_TITLE}</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={atlas} />
+    <script is:inline set:html={forward} />
+    <meta http-equiv="refresh" content={`0; url=${atlas}`} />
+  </head>
+  <body>
+    <main>
+      <h1>The map is the Atlas now</h1>
+      <p><a href={atlas}>Go to the Atlas</a>.</p>
+    </main>
+  </body>
+</html>

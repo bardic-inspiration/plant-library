@@ -1,7 +1,7 @@
 /**
  * Compatibility of a plant list: whether its plants share growing conditions,
  * and how they fit a site. One pure function used by the build (projects and
- * palettes) and the workspace, so both always agree (P3). It makes no claim
+ * palettes) and the detail modals, so both always agree (P3). It makes no claim
  * about design, spacing, or competition.
  */
 import vocabJson from '../config/vocab.json' with { type: 'json' };
@@ -29,7 +29,7 @@ interface AxisDef {
   siteNeeds: 'every' | 'any';
 }
 
-/** Site conditions, as a palette's `site` or the workspace gives them. */
+/** Site conditions, as a palette's `site` gives them. */
 export interface CompatSite {
   sun?: string | string[];
   moisture?: string | string[];

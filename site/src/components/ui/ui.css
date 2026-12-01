@@ -243,19 +243,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* "Add to list" (cards in the Library island, plant pages) and "Open in workspace". */
-  .add-to-list {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-xxs) var(--space-sm);
-    margin-block-start: auto;
-    padding-block-start: var(--space-xs);
-    font-size: var(--size-small);
-  }
-
+  /* A link or button shown as a small boxed action: a detail page's exports and Atlas links, Print. */
   .add-button,
-  .workspace-link {
+  .action-link {
     display: inline-flex;
     align-items: center;
     min-block-size: var(--hit-size);
@@ -269,7 +259,7 @@
   }
 
   .add-button:hover,
-  .workspace-link:hover {
+  .action-link:hover {
     background: var(--bg-subtle);
   }
 
@@ -277,7 +267,7 @@
     cursor: progress;
   }
 
-  /* A detail page's actions: open in the workspace, the exports, and print. */
+  /* A detail page's actions: the Atlas, the exports, and print. */
   .list-actions {
     display: flex;
     flex-wrap: wrap;
@@ -293,8 +283,7 @@
 
   @media print {
     .list-actions,
-    .schedule-add,
-    .add-to-list {
+    .schedule-add {
       display: none;
     }
   }

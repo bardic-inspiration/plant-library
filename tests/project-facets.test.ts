@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import MiniSearch from 'minisearch';
 import { buildData } from '../lib/build-data';
-import { applyQuery, emptyQuery, facetCounts, libraryUrl, parseQuery } from '../lib/filter';
+import { applyQuery, emptyQuery, facetCounts, parseQuery } from '../lib/filter';
 import { facetValues } from '../lib/facets';
-import { BASE } from '../lib/site';
 import type { FacetDef, IndexRecord, LibraryIndex, PlantDerived } from '../lib/types';
 import { FIXTURES } from './helpers';
 
@@ -173,11 +172,6 @@ describe('project search', () => {
 });
 
 describe('facet links', () => {
-  it('libraryUrl builds the canonical filtered Library URL', () => {
-    expect(libraryUrl({ 'project.landscapeArchitect': ['Fern & Field Landscape Architects'] })).toBe(`${BASE}?project.landscapeArchitect=Fern+%26+Field+Landscape+Architects`);
-    expect(parseQuery(libraryUrl({ 'project.county': ['53033'] }).slice(BASE.length)).filters).toEqual({ 'project.county': ['53033'] });
-  });
-
   it("every facet value on a project or plant record is a value the index offers, so a page's facet links resolve", () => {
     for (const r of index.records) {
       for (const [k, vals] of Object.entries(r.facets)) {

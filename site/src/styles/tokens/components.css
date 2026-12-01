@@ -7,7 +7,6 @@
     --mix-min: 14rem;
     --card-image-ratio: 4 / 3;
     --grid-gap: var(--space-md);
-    --sidebar-width: 17rem;
     --table-pad-y: var(--space-xs);
     --table-pad-x: var(--space-sm);
     --badge-pad: var(--space-xxs) var(--space-xs);
@@ -16,19 +15,12 @@
     --header-height: 3.5rem;
     --gallery-height: 22rem;
     --thumb-height: 6rem;
-    /* A text field on a workspace line (size, spacing, note). */
-    --ws-field-width: 10rem;
     /* A cut sheet in the print view: its image column and the traits' narrowest width. */
     --sheet-image-width: 18rem;
     --sheet-traits-min: 20rem;
     --map-height: 32rem;
     /* A small map on a detail page. */
     --map-height-compact: 20rem;
-    --map-view-height: 40rem;
-    --results-panel-width: 22rem;
-    /* The map view's results sheet on narrow screens: how far it pulls up, and its stacking over the map's controls. */
-    --sheet-max: 60vh;
-    --z-sheet: 10;
     --atlas-dropdown-max: 22rem;
     /* The Atlas frame (docs/site.md, Atlas): the window's height, its compact top bar, and its three panes from 64rem. */
     --atlas-frame-height: 100dvh;

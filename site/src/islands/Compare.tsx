@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ANALYSIS_FILE, type AnalysisFile } from '../../../lib/analysis-data';
 import type { UseFigure } from '../../../lib/analysis';
 import { comparePlants, compareRegions, comparisonSearch, parseRegion, readComparison, regionParam, type Comparison, type Paired, type RegionRef } from '../../../lib/compare';
-import { mapUrl } from '../../../lib/filter';
+import { legacyAtlasParams } from '../../../lib/filter';
 import { url } from '../../../lib/site';
 import type { IndexRecord, LibraryIndex } from '../../../lib/types';
 import { PlantName } from '../components/ui/PlantName';
@@ -209,7 +209,7 @@ function RegionsCompared({ sides, file, index }: { sides: [RegionRef, RegionRef]
   const head = (r: RegionRef) => {
     const k = keyOf(r);
     const name = regionName(r.level, r.id);
-    return k ? <a href={mapUrl({ [k]: [r.id] })}>{name}</a> : name;
+    return k ? <a href={`${url()}?${legacyAtlasParams([[k, r.id]])}`}>{name}</a> : name;
   };
   const heads: [ComponentChildren, ComponentChildren] = [head(a), head(b)];
   const share = (s: typeof c.a) =>

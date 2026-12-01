@@ -3,8 +3,6 @@ import Base from '../../layouts/Base.astro';
 import { buildData } from '../../../../lib/build-data';
 import { projectView } from '../../../../lib/detail-view';
 import MapView from '../../islands/MapView.tsx';
-import { shareUrl } from '../../../../lib/workspace';
-import type { ProjectData } from '../../../../lib/types';
 import {
   ActionsBar,
   FieldNotesSection,
@@ -25,9 +23,6 @@ const { key } = Astro.props as { key: string };
 const data = buildData();
 // Every fact on the page comes from the project's detail view, which the Atlas's detail modal renders too (lib/detail-view.ts, P3).
 const view = projectView(key, data);
-const d = data.byKey.get(key)!.entry.data as unknown as ProjectData;
-// "Open in workspace": the workspace's share URL for a copy of the list, with the project's location as the site's (until A6 retires the workspace).
-const workspaceHref = d.plantList.length ? shareUrl({ name: view.name, site: { location: d.location }, lines: d.plantList }) : undefined;
 ---
 <Base title={view.name} description={view.summary}>
   <article class="project detail-view" data-type={view.projectType}>
@@ -37,7 +32,6 @@ const workspaceHref = d.plantList.length ? shareUrl({ name: view.name, site: { l
       <p class="place">{view.place}</p>
       <p class="summary">{view.summary}</p>
       <ActionsBar actions={view.actions} contribute={view.contribute} />
-      {workspaceHref && <p class="list-actions"><a class="workspace-link" href={workspaceHref}>Open in workspace</a></p>}
     </header>
 
     <Prose html={view.descriptionHtml} />

@@ -2,11 +2,10 @@
  * npm run a11y — run axe through Playwright on the built site, at a wide and
  * a narrow width, and fail on serious or critical violations. Build first.
  *
- * On a page with a map (the map view, a project's location, a plant's Used
- * on) it first scrolls the map into view and waits for it, fails if no
- * project mark was drawn, and on the map view opens the results sheet on
- * narrow screens, so axe checks the map's controls and the results panel as
- * a reader sees them.
+ * On a page with a map (the Atlas, a project's location, a plant's Used
+ * on) it first scrolls the map into view and waits for it, and fails if no
+ * project mark was drawn, so axe checks the map's controls as a reader sees
+ * them.
  *
  * The Atlas (`/`) is checked as each of its states shows: on narrow screens
  * every screen (Map, Filters, and List with Projects and with Species), and
@@ -34,7 +33,7 @@ if (!existsSync(dist)) {
   console.error('site/dist is missing. Run `npm run build` first.');
   process.exit(1);
 }
-/** The page's (first) map drew its project, palette, or halftone marks; on a narrow screen, the map view's results sheet is opened. Returns the failures. */
+/** The page's (first) map drew its project, palette, or halftone marks. Returns the failures. */
 async function checkMap(page: import('@playwright/test').Page, width: number, path: string): Promise<number> {
   // A map loads when it is first in view.
   await page.locator('.map-view').first().scrollIntoViewIfNeeded();
@@ -57,8 +56,6 @@ async function checkMap(page: import('@playwright/test').Page, width: number, pa
     return 1;
   }
   console.log(`${width}px /${path}: map drew ${rendered} marks`);
-  const toggle = page.locator('.sheet-toggle');
-  if (await toggle.isVisible()) await toggle.click();
   return 0;
 }
 
@@ -166,7 +163,7 @@ try {
         await page.close();
         continue;
       }
-      if (path.startsWith('map/') || (await page.locator('.map-view').count()) > 0) failures += await checkMap(page, width, path);
+      if ((await page.locator('.map-view').count()) > 0) failures += await checkMap(page, width, path);
       failures += await axe(page, `${width}px /${path}`);
       if (await page.locator('.atlas').count()) failures += await atlasStates(page, width, path);
       await page.close();

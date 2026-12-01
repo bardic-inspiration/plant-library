@@ -5,9 +5,8 @@
 Plant Library is files plus a static site (P1). Entries are JSON files in
 `content/`; scripts validate them and derive everything computable; Astro
 builds one HTML page per entry, and Preact islands for the pages that run
-in the browser: the Library (list and map), the workspace, the contribution
-forms, the compare page, the print view, the small maps, and the per-region
-view.
+in the browser: the Atlas, the contribution forms, the compare page, the
+print view, and the small maps.
 
 ## Behavior
 
@@ -84,7 +83,7 @@ from `config/site.json`.
 
 `lib/` holds every rule; scripts are thin entry points. Client-safe modules
 (`names`, `derive`, `compat`, `compat-text`, `geo`, `zones`, `facets`, `filter`, `filter-tree`, `atlas-query`, `atlas-search`, `format`, `markdown`,
-`site`, `registry`, `citation`, `traits`, `map-style`, `map-data`, `glyphs`, `overlays`, `workspace`, `export`, `cutsheet`, `analysis`, `analysis-data`, `compare`, `submission`, `sniff`, `form`, `contribute`, `bundle`) have no Node imports, so the islands use them too.
+`site`, `registry`, `citation`, `traits`, `map-style`, `map-data`, `glyphs`, `overlays`, `plant-list`, `export`, `cutsheet`, `analysis`, `analysis-data`, `compare`, `submission`, `sniff`, `form`, `contribute`, `bundle`) have no Node imports, so the islands use them too.
 `detail-view` builds each plant's and project's detail view from the build's
 data, for its standalone page and for `build:index` to write as
 `data/<type>/<id>.view.json`; the Atlas's detail modal loads that file and

@@ -9,6 +9,12 @@
     margin-block-end: var(--space-lg);
   }
 
+  .print-note {
+    padding: var(--space-xs) var(--space-sm);
+    border-inline-start: var(--line-focus) solid var(--accent);
+    background: var(--bg-selected);
+  }
+
   .print-schedule h3 {
     font-size: var(--size-body);
     margin-block: var(--space-md) var(--space-xs);

@@ -121,10 +121,9 @@ standard, or a list for a planting condition ("dry shade under conifers")
 
 The type has `fixtureRules` with no proprietary fields, so with
 `fixturesOnly` on every palette must be a fixture. The plant-list rules and
-`RefOrText` apply to its list as to a project's. Palettes are made in the
-site's workspace and become entries by being submitted and merged; both are
-still in [`spec/v1/library.md`](../spec/v1/library.md) and
-[`spec/v1/submissions.md`](../spec/v1/submissions.md). Palettes have pages
+`RefOrText` apply to its list as to a project's. Palettes become entries
+by being submitted (the Submit palette form) and merged; the `folder`
+store is still in [`spec/v1/submissions.md`](../spec/v1/submissions.md). Palettes have pages
 and are in the index ([site.md](site.md#palette-page)), with a site
 conditions facet (sun, moisture, drainage). In the Atlas a palette is a
 comparison reference, not a result: a saved standard the Reference palette
@@ -175,9 +174,8 @@ plants its lists share, by ref, on at least two projects
 (`COMPANION_MIN`), each with the number of shared projects, most first and
 ties by key. A plant at several sizes counts its project once. Passing a
 region's projects gives its companions there, so a region with one project
-has none. The build attaches them as `derived.companions`, and copies them
-to the plant's index record as `companions` when there are any, for the
-workspace's suggestions.
+has none. The build attaches them as `derived.companions`, which a plant's
+detail view lists as *Often planted with*; they stay out of the index.
 
 ### Distribution analysis
 
@@ -209,10 +207,9 @@ A region is a level and an id (`state:WA`, `county:53033`, `ecoregion:10`).
 `lib/analysis-data.ts`): each project's region ids, plant list (plant
 and quantity only), and completion year, each plant's form and native states, and the region
 levels the selectable overlays filter by, with the facet keys that select
-each (`selectedRegions` reads a query's filters with them). The map view's
-per-region view runs `projectsIn` and `regionSummary` on it, which take any
-project with a list and geography (`RegionProject`), and the compare page
-runs `plantDistribution` on it too, which takes one with a completion date
+each (`selectedRegions` reads a query's filters with them). The compare
+page runs `projectsIn` and `regionSummary` on it, which take any project
+with a list and geography (`RegionProject`), and `plantDistribution` too, which takes one with a completion date
 or year as well (`DistributionProject`), so the browser and the build give
 the same figures (P3).
 
@@ -242,7 +239,7 @@ a plant's `refBy` lists the projects and palettes whose lists include it.
 
 `compatibility` in `lib/compat.ts` says whether a plant list's plants share
 growing conditions, and how they fit a site. It is one pure function, so the
-build (for projects and palettes) and the workspace always agree (P3); the
+build (for projects and palettes) and the detail modals always agree (P3); the
 compatibility panel on project and palette pages shows it
 ([site.md](site.md#compatibility-panel)).
 It is about growing conditions only and makes no claim about design,

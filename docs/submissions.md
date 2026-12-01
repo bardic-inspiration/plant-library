@@ -20,7 +20,7 @@ is still in [`spec/v1/submissions.md`](../spec/v1/submissions.md).
 
 | Form | URL | Reached from | Files |
 |---|---|---|---|
-| Add plant, Add project, Submit palette (one per type) | `?form=add&type=<type>` | Contribute; an unsourced name in a project's schedule (`&name=`, which fills genus and species); the workspace's "Submit to library" (`&list=`, the share encoding) | Images for plants and projects; a plant list file (PDF, CSV, XLSX) for a type whose plant list needs quantities (projects) |
+| Add plant, Add project, Submit palette (one per type) | `?form=add&type=<type>` | Contribute; an unsourced name in a project's schedule (`&name=`, which fills genus and species); a plant list carried in the URL (`&list=`, `lib/plant-list.ts`) | Images for plants and projects; a plant list file (PDF, CSV, XLSX) for a type whose plant list needs quantities (projects) |
 | Add photo | `?form=photo&target=<key>` | Plant and project pages; Contribute | Images, one or more |
 | Suggest an edit | `?form=edit&target=<key>` | Plant, project, and palette pages; Contribute | Supporting files |
 | Add field note | `?form=note&target=<key>` | Plant pages; Contribute | None |

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The map component that the map view and detail pages draw with: fast,
+The map component that the Atlas and detail pages draw with: fast,
 restyled entirely from the site's tokens, open source, served as static
 files with no tile service, and taking new overlays as configuration (P4,
 P9, P10).
@@ -89,8 +89,8 @@ is no sprite (D43).
 A project is a point, its `location` (D40). The index carries it on the
 project's card, with `quantities` (each plant it refs, by key, with the
 quantity listed), and `projectFeatures` in `lib/map-data.ts` turns the index
-into the map's GeoJSON: every project, or, in the map view, the projects
-`mapResults` draws for the results, with `quantity` and `size` (the square
+into the map's GeoJSON: every project, or the projects `mapResults` (v1)
+or `atlasMapResults` (the Atlas) draws for the results, with `quantity` and `size` (the square
 root of quantity over the largest drawn, D47). Points cluster up to zoom 11
 with a 64 px radius (`CLUSTER` in `lib/map-style.ts`, D79). Clicking a cluster
 zooms to where it splits; clicking a project opens a popup with its card,
@@ -109,8 +109,8 @@ once the map is idle, which the built-site check reads.
 A palette whose `site` has a `location` is a point of its own kind, from its
 own unclustered source (`PALETTE_SOURCE`): the index carries the point on
 the palette's card, and `paletteFeatures` in `lib/map-data.ts` draws every
-located palette, or, in the map view, those in the results (`mapResults`
-gives them as `palettes`). Clicking one opens its card. A map given only
+located palette, or those in a result set (`mapResults` gives them as
+`palettes`). Clicking one opens its card. A map given only
 project `features` (a detail page's) draws no palettes unless it is also
 given `palettes`.
 
@@ -125,7 +125,7 @@ page scroll or a one-finger drag passes over the map and zooming takes a
 modifier key or two fingers. The page passes the features at build,
 `detailFeatures` in `lib/map-data.ts` (a project's own point, or the
 projects that list a plant, sized by the quantity of it each lists, as the
-map view draws that plant alone), and `fit`, the box around them
+map draws that plant alone), and `fit`, the box around them
 (`featureBounds`), which the map opens on, padded, no closer than
 `DETAIL_ZOOM` (9) in `lib/map-style.ts`, so a single project shows its
 town around it. Like any map it loads MapLibre and the index only when it
@@ -201,8 +201,7 @@ overlay can be picked anywhere inside its regions. They take
 `--map-selection` and `--map-selection-opacity`, as does the box filter's
 own source and layers (`bbox`, `BOX_LAYERS`, over the overlays and under
 the projects), which the Atlas's drawn area draws on too. What a pick does
-is in [site.md](site.md#map-view) and, in the Atlas,
-[site.md](site.md#spatial-filters). A map given `canPick` picks only from
+is in [site.md](site.md#spatial-filters). A map given `canPick` picks only from
 the overlays it allows (the Atlas: States and Ecoregions), and with
 `pickNoun` its disambiguator names each region by its tool (*State:
 Washington*). Whenever the filters come to hold a region, the overlays
@@ -406,7 +405,7 @@ map draws by the first of its regions that is on, else the last (states),
 loading that overlay's source if needed without showing its own layers
 (`activeRegion`); the layers over the other regions are hidden.
 
-The figures come from the page (`use` on `MapView`): in the map view, with
+The figures come from the page (`use` on `MapView`): in the v1 map view, with
 plants in the results, `regionUse` in `lib/map-data.ts` counts the drawn
 projects listing a matching plant by the region each is in (the overlay's
 project facet), with their matching quantity. A region is colored by its
@@ -420,13 +419,13 @@ edged in `--map-choropleth-outline`. The legend gives the steps ("1
 project", "2–3 projects"), the projects behind the figures, and the note
 that the library reflects the projects entered; without plants in the
 results it says to search or filter for plants. Maps not given `use` (the
-detail pages' and the workspace's) leave it out of the layer list (D67).
+detail pages') leave it out of the layer list (D67).
 
 ## Where the rules live
 
 `lib/map-style.ts` (the style, client-safe), `lib/halftone.ts` (the halftone field, tested in `tests/halftone.test.ts`: binning, tiers, both encodings and the cap, color assignment, rosette layouts, no overlapping dots for 500 generated projects at zooms 4–10, and the benchmark; and the Atlas's display parameters, tested with what the engine reads from a query and the spec's cases in `tests/atlas-halftone.test.ts`; the legend's labels, cell breakdown, lookup, drill-down, and the 3-project cell's popover in `tests/halftone-cells.test.ts`), `site/src/components/ui/HalftoneLegend.tsx` (the legend and cell readouts), `scripts/atlas-cells.ts` (where the built-site checks click a cell), `lib/draw-area.ts` (drawing
 an area, tested in `tests/draw-area.test.ts`), `lib/map-data.ts` (what the
-map view draws and what is in view, tested in `tests/map-view.test.ts`), `lib/map-style-load.ts` (reads
+map draws for a result set, tested in `tests/map-view.test.ts`), `lib/map-style-load.ts` (reads
 the tokens), `config/overlays.json`, `lib/overlays.ts` and
 `lib/overlays-load.ts` (the overlays, the choropleth's steps and paint), the overlay checks in
 `lib/validate.ts`, `lib/glyphs.ts` and `lib/glyph-fonts.ts`,

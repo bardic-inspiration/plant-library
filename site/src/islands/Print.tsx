@@ -1,12 +1,12 @@
 /**
- * The print view (`/print/`, spec: library.md, Exports): a plant list as a
- * schedule, or plant cut sheets for the workspace's list, named plants, or
- * the Library's filtered results. What to print comes from the query string:
+ * The print view (`/print/`, docs/site.md, Exports and print): a plant list
+ * as a schedule, or plant cut sheets for a list, named plants, or a v1
+ * Library query's results. What to print comes from the query string:
  *
- * - `?list=…` (a share link's list): its schedule; with `sheets=1`, the cut
- *   sheets of the plants on it.
+ * - `?list=…` (a list as lib/plant-list.ts encodes it): its schedule; with
+ *   `sheets=1`, the cut sheets of the plants on it.
  * - `?plants=plant/a,plant/b`: those plants' cut sheets (a plant page).
- * - `?sheets=1&…` with the Library's query: the cut sheets of its results'
+ * - `?sheets=1&…` with a v1 Library query: the cut sheets of its results'
  *   plants, in its order.
  *
  * Cut sheets fetch the plants' full entries (P10), at most `MAX_SHEETS`.
@@ -16,7 +16,7 @@ import type { ScheduleLine } from '../../../lib/build-data';
 import { cutSheet, MAX_SHEETS, type CutSheet } from '../../../lib/cutsheet';
 import { PRINT_PLANTS, PRINT_SHEETS } from '../../../lib/export';
 import { applyQuery, parseQuery, sortOptions, sortRecords } from '../../../lib/filter';
-import { decodeList, SHARE_PARAM, type WorkspaceList } from '../../../lib/workspace';
+import { decodeList, SHARE_PARAM, type PlantList } from '../../../lib/plant-list';
 import { url } from '../../../lib/site';
 import { TYPES } from '../../../lib/registry';
 import type { IndexRecord, LibraryIndex, PlantData } from '../../../lib/types';
@@ -31,7 +31,7 @@ const SORTS = sortOptions(TYPES);
 const KEY = /^plant\/[a-z0-9]+(-[a-z0-9]+)*$/;
 const number = new Intl.NumberFormat('en-US');
 
-type Request = { kind: 'schedule'; list: WorkspaceList } | { kind: 'sheets'; title: string; keys?: string[]; list?: WorkspaceList; search?: string } | { kind: 'none'; reason?: string };
+type Request = { kind: 'schedule'; list: PlantList } | { kind: 'sheets'; title: string; keys?: string[]; list?: PlantList; search?: string } | { kind: 'none'; reason?: string };
 
 /** What the query string asks to print. */
 export function readRequest(search: string): Request {
@@ -74,7 +74,7 @@ function PrintButton() {
 }
 
 /** A list's schedule, from the index's records (forms and common names are on the cards). */
-function SchedulePrint({ list, index }: { list: WorkspaceList; index: LibraryIndex }) {
+function SchedulePrint({ list, index }: { list: PlantList; index: LibraryIndex }) {
   const byKey = useMemo(() => new Map(index.records.map((r) => [r.key, r])), [index]);
   const lines: ScheduleLine[] = list.lines.map((item) => {
     const k = typeof item.plant === 'string' ? undefined : item.plant.ref;
@@ -155,7 +155,7 @@ function Sheet({ s }: { s: CutSheet }) {
   );
 }
 
-/** The plants a cut-sheet request names, by key, in order: a list's refs, named plants, or the Library's results. */
+/** The plants a cut-sheet request names, by key, in order: a list's refs, named plants, or a v1 Library query's results. */
 function sheetKeys(req: Extract<Request, { kind: 'sheets' }>, index: LibraryIndex): string[] {
   const plants = new Set(index.records.filter((r) => r.type === 'plant').map((r) => r.key));
   if (req.keys) return req.keys.filter((k) => plants.has(k));
@@ -202,7 +202,7 @@ function SheetsPrint({ req, index }: { req: Extract<Request, { kind: 'sheets' }>
       {sheets && (
         <>
           <PrintButton />
-          {missing > 0 && <p class="ws-note">{missing} {missing === 1 ? 'plant' : 'plants'} didn't load and are left out.</p>}
+          {missing > 0 && <p class="print-note">{missing} {missing === 1 ? 'plant' : 'plants'} didn't load and are left out.</p>}
           {sheets.map((s) => s && <Sheet s={s} />)}
         </>
       )}
@@ -217,14 +217,14 @@ export default function Print() {
     const fallback = document.getElementById('print-fallback');
     if (fallback) fallback.hidden = true;
   }, []);
-  if (error) return <p class="ws-note">{error}</p>;
+  if (error) return <p class="print-note">{error}</p>;
   if (req.kind === 'none')
     return (
       <>
         <h1>Print</h1>
         <p>
-          {req.reason ? `${req.reason} ` : ''}This page prints a plant schedule or plant cut sheets. Open it from a project or palette page (Print schedule), a plant page (Print cut sheet), the{' '}
-          <a href={url('workspace/')}>Workspace</a>, or the <a href={url()}>Library</a>'s results.
+          {req.reason ? `${req.reason} ` : ''}This page prints a plant schedule or plant cut sheets. Open it from a project or palette page (Print schedule) or a plant page (Print cut sheet), in the{' '}
+          <a href={url()}>Atlas</a> or on its own page.
         </p>
       </>
     );

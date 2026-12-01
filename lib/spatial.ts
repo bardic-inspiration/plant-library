@@ -6,8 +6,6 @@
  * closing vertex; a rectangle is its four corners, so one code path handles
  * both.
  */
-import { parseBbox } from './filter';
-
 export type LonLat = [number, number];
 export type Ring = LonLat[];
 
@@ -116,6 +114,15 @@ export function parseArea(value: string | null | undefined): Ring | undefined {
 export function serializeArea(ring: readonly (readonly number[])[]): string {
   const r = normalizeRing(ring);
   return r ? r.map(([x, y]) => `${x},${y}`).join(';') : '';
+}
+
+/** A `bbox` value, `west,south,east,north`, if it is a valid box: in range, with west < east and south < north. */
+export function parseBbox(v: string): [number, number, number, number] | undefined {
+  const n = v.split(',').map((x) => (x.trim() === '' ? NaN : Number(x)));
+  if (n.length !== 4 || !n.every(Number.isFinite)) return undefined;
+  const [w, s, e, nn] = n;
+  if (w < -180 || e > 180 || s < -90 || nn > 90 || w >= e || s >= nn) return undefined;
+  return [w, s, e, nn];
 }
 
 /** The four-corner ring of a `[west, south, east, north]` box, counter-clockwise from the south-west corner. */

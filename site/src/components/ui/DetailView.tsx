@@ -63,12 +63,12 @@ export function ActionsBar({ actions, contribute }: { actions: DetailLink[]; con
     <div class="detail-actions">
       <p class="list-actions">
         {actions.map((l) => (
-          <DLink link={l} class="workspace-link" />
+          <DLink link={l} class="action-link" />
         ))}
       </p>
       <p class="list-actions contribute-links">
         {contribute.map((l) => (
-          <DLink link={l} class="workspace-link" />
+          <DLink link={l} class="action-link" />
         ))}
       </p>
     </div>

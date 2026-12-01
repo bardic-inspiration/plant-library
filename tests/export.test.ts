@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { buildData } from '../lib/build-data';
 import {
   linesFromCsv,
-  paletteEntry,
-  paletteProblems,
   parseCsv,
   plantNameIndex,
   printListUrl,
@@ -16,12 +14,11 @@ import {
   scheduleCsv,
   schedulePlant,
   scheduleRows,
-  fileName,
 } from '../lib/export';
 import { cutSheet, MAX_SHEETS } from '../lib/cutsheet';
-import { addText, cleanStore, decodeList, emptyList, sharedFromSearch, shareUrl, updateLine, type WorkspaceList } from '../lib/workspace';
+import { decodeList, encodeList, SHARE_PARAM, type PlantList } from '../lib/plant-list';
 import type { PaletteData, PlantData, PlantListItem } from '../lib/types';
-import { FIXTURES, messages, validateWith } from './helpers';
+import { FIXTURES } from './helpers';
 
 const data = buildData({ dataRoot: FIXTURES });
 const plantEntries = data.entries.filter((e) => e.entry.type === 'plant');
@@ -30,16 +27,9 @@ const names = plantNameIndex(plants);
 const plant = (k: string) => (plants.has(k) ? schedulePlant(plants.get(k)!) : undefined);
 const records = new Map(data.index.records.map((r) => [r.key, r]));
 
-function fromPalette(id: string): WorkspaceList {
+function fromPalette(id: string): PlantList {
   const d = data.byKey.get(`palette/${id}`)!.entry.data as unknown as PaletteData;
-  return { ...emptyList(data.byKey.get(`palette/${id}`)!.name, 'abc123'), site: d.site ?? {}, lines: d.plantList };
-}
-
-/** Validate the fixture library with one more palette entry. */
-function validatePalette(entry: object) {
-  return validateWith((es) => {
-    es.push({ file: `content/palette/${(entry as { id: string }).id}.json`, entry: entry as never });
-  });
+  return { name: data.byKey.get(`palette/${id}`)!.name, site: d.site ?? {}, lines: d.plantList };
 }
 
 describe('the CSV plant schedule', () => {
@@ -111,73 +101,34 @@ describe('the per-region view as CSV', () => {
   });
 });
 
-describe('a workspace list as a palette file', () => {
-  it('passes validation, with text the library holds turned into refs and the fixture mark from fixturesOnly', () => {
-    const list = updateLine(addText(fromPalette('bioswale-bottom'), 'Thuja plicata'), 0, 'note', 'Wettest cell');
-    const entry = paletteEntry({ ...list, name: 'Bioswale, from the workspace!' }, '2026-11-19', names, true);
-    expect(entry.id).toBe('bioswale-from-the-workspace');
-    expect(entry.meta).toEqual({ createdAt: '2026-11-19', revisedAt: '2026-11-19', method: 'manual', fixture: true });
-    expect(entry.data.plantList.at(-1)).toEqual({ plant: { ref: 'plant/thuja-plicata' } });
-    expect(messages(validatePalette(entry))).toEqual([]);
-    expect(paletteEntry(list, '2026-11-19', names, false).meta.fixture).toBeUndefined();
-  });
-
+describe('a plant list read back from a CSV', () => {
   it('turns a synonym into a ref, as validation requires, from the entries or the index alike', () => {
     // Berberis aquifolium is a synonym of plant/mahonia-aquifolium.
     const csv = 'Botanical name,Quantity\r\nBerberis aquifolium,3\r\n';
     for (const idx of [names, recordNameIndex(data.index.records)]) {
-      const read = linesFromCsv(csv, idx);
-      expect(read.lines).toEqual([{ plant: { ref: 'plant/mahonia-aquifolium' }, quantity: 3 }]);
-      const list = { ...emptyList('From a CSV'), lines: [{ plant: 'berberis aquifolium' }, { plant: { ref: 'plant/mahonia-aquifolium' } }] } as WorkspaceList;
-      expect(messages(validatePalette(paletteEntry({ ...list, lines: read.lines }, '2026-11-19', idx, true)))).toEqual([]);
-      expect(paletteProblems(list, idx, () => 'Mahonia aquifolium')).toEqual([expect.stringMatching(/^Lines 1 and 2 are both Mahonia aquifolium/)]);
+      expect(linesFromCsv(csv, idx).lines).toEqual([{ plant: { ref: 'plant/mahonia-aquifolium' }, quantity: 3 }]);
     }
-  });
-
-  it('leaves out an empty site, and an empty list is still a palette', () => {
-    const entry = paletteEntry(emptyList('Nothing yet'), '2026-11-19', names, true);
-    expect(entry.data).toEqual({ plantList: [] });
-    expect(messages(validatePalette(entry))).toEqual([]);
-  });
-
-  it('names what would fail validation: a plant twice at one size, and a location outside the states', () => {
-    const list = { ...emptyList('Dupes'), site: { location: { lat: 40, lon: -100 } }, lines: [{ plant: { ref: 'plant/carex-obnupta' } }, { plant: 'carex  obnupta' }, { plant: { ref: 'plant/carex-obnupta' }, size: 'Plug' }] } as WorkspaceList;
-    const problems = paletteProblems(list, names, () => 'Carex obnupta', true);
-    expect(problems).toHaveLength(2);
-    expect(problems[0]).toMatch(/^Lines 1 and 2 are both Carex obnupta with no size/);
-    expect(problems[1]).toMatch(/outside/);
-    expect(paletteProblems(fromPalette('bioswale-bottom'), names, () => '')).toEqual([]);
   });
 });
 
-describe('the round trip (spec: library.md, Done when)', () => {
-  it('local storage, the share URL, CSV, and a palette file that passes validation', () => {
+describe('the round trip', () => {
+  it('the list URL and the CSV schedule give back the palette\'s lines and site', () => {
     const start = fromPalette('dry-shade-understory');
-    const stored = cleanStore(JSON.parse(JSON.stringify({ current: start.id, lists: [start] })));
-    const shared = decodeList(sharedFromSearch(new URL(shareUrl(stored.lists[0]), 'https://example.org').search)!)!;
-    expect(shared.lines).toEqual(start.lines);
-    const csvLines = linesFromCsv(scheduleCsv(scheduleRows(shared.lines, plant)), names).lines;
-    expect(csvLines).toEqual(start.lines);
-    const entry = paletteEntry({ name: `${shared.name} (revised)`, site: shared.site, lines: csvLines }, '2026-11-19', names, true);
-    expect(entry.data).toEqual({ site: start.site, plantList: start.lines });
-    expect(messages(validatePalette(entry))).toEqual([]);
+    const shared = decodeList(new URLSearchParams(`${SHARE_PARAM}=${encodeList(start)}`).get(SHARE_PARAM)!)!;
+    expect(shared).toEqual(start);
+    expect(linesFromCsv(scheduleCsv(scheduleRows(shared.lines, plant)), names).lines).toEqual(start.lines);
   });
 });
 
 describe('print links', () => {
-  it('opens a list, named plants, or the Library results in the print view', () => {
+  it('opens a list, named plants, or the Atlas results in the print view', () => {
     const list = fromPalette('bioswale-bottom');
     expect(printListUrl(list)).toMatch(/^\/plant-library\/print\/\?list=/);
     expect(printListUrl(list, true)).toMatch(/^\/plant-library\/print\/\?sheets=1&list=/);
-    expect(decodeList(sharedFromSearch(printListUrl(list).split('?')[1])!)!.lines).toEqual(list.lines);
+    expect(decodeList(new URLSearchParams(printListUrl(list).split('?')[1]).get(SHARE_PARAM)!)!.lines).toEqual(list.lines);
     expect(printPlantsUrl(['plant/carex-obnupta'])).toBe('/plant-library/print/?plants=plant%2Fcarex-obnupta');
     expect(printResultsUrl('?plant.form=shrub&q=a')).toBe('/plant-library/print/?sheets=1&plant.form=shrub&q=a');
     expect(printResultsUrl('')).toBe('/plant-library/print/?sheets=1');
-  });
-
-  it('names a download after the list', () => {
-    expect(fileName('Rain garden: cell 2', 'csv')).toBe('rain-garden-cell-2.csv');
-    expect(fileName('***', 'json')).toBe('plant-list.json');
   });
 });
 
