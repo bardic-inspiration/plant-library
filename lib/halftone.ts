@@ -247,6 +247,56 @@ export function defaultColor(plantFilterActive: boolean, speciesCount: number): 
   return plantFilterActive ? 'form' : 'projectType';
 }
 
+/** The Atlas map's display mode (`map` URL parameter): discrete pins, or the halftone field. */
+export type MapMode = 'pins' | 'halftone';
+
+/** What the Atlas map draws: its mode, and the halftone's encoding and color mode. */
+export interface HalftoneView {
+  mode: MapMode;
+  encode: HalftoneEncode;
+  color: HalftoneColor;
+}
+
+const ENCODES: readonly HalftoneEncode[] = ['projects', 'quantity'];
+const COLORS: readonly HalftoneColor[] = ['form', 'projectType', 'species', 'mono'];
+
+/**
+ * The map display a query's URL parameters ask for (`map`, `encode`,
+ * `color`), each falling back to its default for the query when absent or
+ * unknown. `species` with no species selected has nothing to color by, so it
+ * falls back too.
+ */
+export function halftoneView(extra: Readonly<Record<string, string | undefined>>, plantFilterActive: boolean, speciesCount: number): HalftoneView {
+  const encode = ENCODES.includes(extra.encode as HalftoneEncode) ? (extra.encode as HalftoneEncode) : defaultEncode(plantFilterActive);
+  let color = COLORS.includes(extra.color as HalftoneColor) ? (extra.color as HalftoneColor) : defaultColor(plantFilterActive, speciesCount);
+  if (color === 'species' && speciesCount === 0) color = defaultColor(plantFilterActive, speciesCount);
+  return { mode: extra.map === 'halftone' ? 'halftone' : 'pins', encode, color };
+}
+
+/**
+ * The URL parameters with part of the map display changed. A value equal to
+ * its default for the query is left out, so `map` appears only as
+ * `halftone`, and `encode` and `color` only when they differ from the
+ * defaults.
+ */
+export function withHalftoneView(
+  extra: Readonly<Record<string, string>>,
+  change: Partial<HalftoneView>,
+  plantFilterActive: boolean,
+  speciesCount: number,
+): Record<string, string> {
+  const next = { ...halftoneView(extra, plantFilterActive, speciesCount), ...change };
+  const out: Record<string, string> = { ...extra };
+  const put = (k: string, v: string, def: string) => {
+    if (v === def) delete out[k];
+    else out[k] = v;
+  };
+  put('map', next.mode, 'pins');
+  put('encode', next.encode, defaultEncode(plantFilterActive));
+  put('color', next.color, defaultColor(plantFilterActive, speciesCount));
+  return out;
+}
+
 /** 98th percentile (nearest rank) of ascending values. */
 function p98(sorted: number[]): number {
   return sorted[Math.max(0, Math.ceil(0.98 * sorted.length) - 1)];

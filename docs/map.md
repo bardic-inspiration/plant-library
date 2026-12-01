@@ -56,6 +56,7 @@ map on the next build.
 | `water`, `coast` | Water, a light gray, outlined in a thin black line |
 | `roads-highway`, `roads-major` | Highways from zoom 5 and major roads from zoom 8, thin gray lines |
 | `boundaries` | State and national lines, thin black |
+| `halftone-dots` | The Atlas's Halftone mode: `binHalftone`'s dots, each in its ink's color at its radius, rosette sub-dots with a white knockout stroke; hidden in Pins mode ([below](#halftone-mode)) |
 | `places-region`, `places-locality` | State names (uppercase, letter-spaced, to zoom 7) and towns by their `min_zoom` |
 | `project-clusters`, `project-cluster-count` | Clusters: black discs with a white count, larger from ten projects |
 | `native-range-fill`, `native-range-line` | A single plant's native states in the map view, a pale fill with a strong outline (`--map-native-range*`), under the water |
@@ -152,7 +153,12 @@ The registered overlays:
 | Ecoregions | `geo/ecoregions.topojson` | Pale fills from a seven-color palette, edged in gray | Each ecoregion by name | `project.ecoregion`, `plant.usedInEcoregion` |
 | Counties | `geo/counties.topojson` | Thin gray lines | One line | `project.county`, `plant.usedInCounty` |
 | States | `geo/states.topojson` | Heavy black lines | One line | `project.state`, `plant.usedInState` |
-| Plant use | `analysis` | The use choropleth over counties, ecoregions, or states ([below](#the-use-choropleth)) | Its steps, with the projects behind them | — |
+
+The v1 *Plant use* choropleth is retired (D77): the Atlas's Halftone mode
+shows where plants are used without a large region outweighing a dense
+small one, and the registry holds only the projects and reference
+boundaries. The `choropleth` kind stays one a registry may name
+([below](#the-use-choropleth)).
 
 `npm run validate` checks the registry (`overlayProblems` in
 `lib/validate.ts`): its schema, unique ids, exactly one overlay with data
@@ -246,9 +252,9 @@ A closed ring goes to `onArea`; the page writes it to `area`
 ### Halftone engine
 
 `lib/halftone.ts` (pure, client-safe, no dependencies) turns the active
-query's projects into a halftone dot density field (D76); the mode switch,
-style layer, legend, and drill-down that draw it are not built yet
-(`spec/v1.0.0/map-graphics.md`). `binHalftone(projects, options)` takes
+query's projects into a halftone dot density field (D76), which the Atlas
+draws in [Halftone mode](#halftone-mode); its legend and cell drill-down
+are not built yet (`spec/v1.0.0/map-graphics.md`). `binHalftone(projects, options)` takes
 each project's key, location, project type, and matching plants (key,
 quantity, form), and a zoom, encoding, and color mode:
 
@@ -302,9 +308,62 @@ under plant filters, else `projects`; `species` for 2–6 species chips,
 `form` under plant filters, else `projectType`. For 500 projects across the
 three states, binning and GeoJSON take well under 50 ms.
 
+### Halftone mode
+
+The Atlas draws its projects as **Pins** (the project layers above) or as
+the **Halftone** field, switched on the map's toolbar (D77):
+
+- **Controls.** A *Map display* group, **Pins** | **Halftone**, and in
+  Halftone a *Size* select (**Projects** or **Quantity**, the engine's
+  `encode`) and a *Color* select (**Plant form**, **Project type**,
+  **Selected species**, or **Single ink**; *Selected species* is offered
+  once a species is selected). The page renders them into the toolbar
+  through `tools` on `MapView`. Switching modes keeps the camera, the
+  filters, and the overlays.
+- **URL.** `map=halftone`, `encode`, and `color`, each written only when it
+  differs from its default for the query and replacing the history entry,
+  as the camera does (`halftoneView` and `withHalftoneView` in
+  `lib/halftone.ts`). The defaults are the engine's (`defaultEncode`,
+  `defaultColor`); an unknown value, or `color=species` with no species
+  selected, falls back to the default.
+- **Input.** `atlasHalftoneProjects` in `lib/map-data.ts` gives the engine
+  each located project in the Projects panel, with its type and its
+  matching plants: those of its plants in the Species panel (every plant
+  it lists without a plant filter), each with the quantity listed and the
+  plant's form.
+- **Re-binning.** The page bins only in Halftone mode, and again only when
+  the results, the encoding, the color mode, the selected species, or the
+  zoom tier change; the tier is read when the map settles, so panning or a
+  zoom within a tier never re-bins.
+- **Layer.** `MapView` with `mode="halftone"` hides the project layers and
+  shows `halftone-dots`, and sets the `halftone` source to the features
+  the page passes. The layer sits over the overlays, roads, and
+  boundaries, and under the place labels (whose halos keep them readable)
+  and the drawn area; without a basemap, overlays go under it. The
+  highlight ring still marks a hovered row's projects.
+- **Tokens.** The style's `circle-color` is a `match` from each dot's ink
+  token to that token's color, over every form, project-type, and species
+  ink, with `--map-halftone-neutral` (black) for the rest; the stroke is
+  `--map-halftone-stroke` (white). The radii are
+  `--map-halftone-radius-min` (2.5 px), `--map-halftone-radius-max` (9
+  px), `--map-halftone-rosette-max` (5.5 px), and the stroke width
+  `--map-line-halftone` (0.75 px). `build:map` writes the inks by color
+  mode (forms and project types from `content.css`'s accents, in
+  vocabulary order; the six species inks), the neutral, and the radii into
+  the style's metadata (`plant-library:halftone`, `HalftoneMeta`), which
+  the page reads and hands to `binHalftone`, so colors stay token names
+  until the style draws them.
+- **Native range.** With a plant filter and exactly one species in the
+  Species panel, the Atlas draws that species' native states
+  (`nativeStates`) under the water and every mark, in either mode, so
+  dots outside the tint show out-of-range planting.
+
 ### The use choropleth
 
-`plant-use` is a `choropleth` overlay: it has no data file, and its layers
+No registered overlay is a choropleth since the v1 *Plant use* overlay
+was retired (D77); the kind stays one a registry may name, tested with the
+fixture registry (`tests/fixtures/overlays/`), and drew as follows.
+`plant-use` was a `choropleth` overlay: it has no data file, and its layers
 (`choroplethLayers`, a fill and an edge per region overlay) draw over the
 sources of its `regions`. Validation requires each to be a fill or line
 overlay with a TopoJSON file, below it in the registry. When it is on, the
@@ -330,7 +389,7 @@ detail pages' and the workspace's) leave it out of the layer list (D67).
 
 ## Where the rules live
 
-`lib/map-style.ts` (the style, client-safe), `lib/halftone.ts` (the halftone field, tested in `tests/halftone.test.ts`: binning, tiers, both encodings and the cap, color assignment, rosette layouts, no overlapping dots for 500 generated projects at zooms 4–10, and the benchmark), `lib/draw-area.ts` (drawing
+`lib/map-style.ts` (the style, client-safe), `lib/halftone.ts` (the halftone field, tested in `tests/halftone.test.ts`: binning, tiers, both encodings and the cap, color assignment, rosette layouts, no overlapping dots for 500 generated projects at zooms 4–10, and the benchmark; and the Atlas's display parameters, tested with what the engine reads from a query and the spec's cases in `tests/atlas-halftone.test.ts`), `lib/draw-area.ts` (drawing
 an area, tested in `tests/draw-area.test.ts`), `lib/map-data.ts` (what the
 map view draws and what is in view, tested in `tests/map-view.test.ts`), `lib/map-style-load.ts` (reads
 the tokens), `config/overlays.json`, `lib/overlays.ts` and
@@ -338,8 +397,9 @@ the tokens), `config/overlays.json`, `lib/overlays.ts` and
 `lib/validate.ts`, `lib/glyphs.ts` and `lib/glyph-fonts.ts`,
 `scripts/build-map.ts`, `scripts/basemap.ts`,
 `site/src/islands/MapView.tsx`, `site/src/styles/tokens/map.css`, and
-`tests/map.test.ts`, which fails if a color in the style isn't a token, and
-checks that fifty generated projects cluster at statewide zooms with no two
+`tests/map.test.ts`, which fails if a color in the style isn't a token,
+checks the halftone layer's place in the layer order, its inks, stroke,
+and radii from tokens, every ink at 3:1 against `--map-land`, and that fifty generated projects cluster at statewide zooms with no two
 marks overlapping, and `tests/overlays.test.ts`, which checks the registry,
 that a fixture overlay (`tests/fixtures/overlays/`) reaches the layer list
 with no code change, that overlay colors are tokens, that selectable
@@ -353,10 +413,11 @@ detail pages' small maps draw and open on, and their map links.
 ## Extending
 
 A new map color or size is a `--map-*` token in `map.css`, read by
-`buildMapStyle`. A new overlay is a TopoJSON file (with `id` and `name` on
+`buildMapStyle`; a new form or project type gets its halftone ink from its
+`content.css` accent. A new overlay is a TopoJSON file (with `id` and `name` on
 each feature) and an entry in `config/overlays.json`; with `selectable` and
 `facets` its regions can be picked as filters, with no code; a longer palette is
-more tokens in its `palette`. A new region overlay joins the use
+more tokens in its `palette`. A new region overlay joins a
 choropleth by adding its id to the choropleth's `regions`. A new basemap layer is a layer in
 `buildMapStyle` over the Protomaps schema's source layers. A label weight
 needs a name in `WEIGHT_NAMES`; `build:map` then writes its glyphs. A

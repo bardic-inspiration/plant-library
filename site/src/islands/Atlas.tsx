@@ -10,6 +10,10 @@
  * State and Ecoregion are picked on the map or checked in the rail alike;
  * the Drawn area is drawn on the map or made from the frame or typed edges
  * in the rail (`docs/site.md#atlas`).
+ *
+ * The map draws the projects as Pins or as the Halftone field (`map`,
+ * `encode`, `color` in the URL), re-binned only when the results, the
+ * halftone options, or the zoom tier change (lib/halftone.ts).
  */
 import type { ComponentType } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -26,7 +30,9 @@ import { parseArea, serializeArea, type Ring } from '../../../lib/spatial';
 import type { OverlayMeta } from '../../../lib/overlays';
 import { atlasActiveChips, buildAtlasSearch, clearAllAtlasFilters, searchAtlasHits } from '../../../lib/atlas-search';
 import { mapPosition, withMapPosition } from '../../../lib/filter';
-import { atlasMapResults, projectFeatures } from '../../../lib/map-data';
+import { atlasHalftoneProjects, atlasMapResults, projectFeatures } from '../../../lib/map-data';
+import { binHalftone, halftoneView, tierZoom, withHalftoneView, type HalftoneColor, type HalftoneEncode, type HalftoneView } from '../../../lib/halftone';
+import { HALFTONE_KEY, type HalftoneMeta } from '../../../lib/map-style';
 import { url } from '../../../lib/site';
 import type { LibraryIndex } from '../../../lib/types';
 import { AtlasFilterRail } from '../components/ui/AtlasFilterRail';
@@ -68,6 +74,60 @@ const SPATIAL: Record<string, { key: string; noun: string }> = {
 };
 const spatialOf = (o: OverlayMeta) => SPATIAL[o.facets?.project ?? ''];
 
+/** The halftone's inks and radii, from the map style's metadata (built from the tokens, lib/map-style.ts). */
+function useHalftoneMeta(): HalftoneMeta | undefined {
+  const [meta, setMeta] = useState<HalftoneMeta | undefined>(undefined);
+  useEffect(() => {
+    fetch(url('map/style.json'))
+      .then((r) => r.json() as Promise<{ metadata?: Record<string, unknown> }>)
+      .then((style) => setMeta(style.metadata?.[HALFTONE_KEY] as HalftoneMeta | undefined))
+      .catch(() => {});
+  }, []);
+  return meta;
+}
+
+const ENCODE_LABELS: Record<HalftoneEncode, string> = { projects: 'Projects', quantity: 'Quantity' };
+const COLOR_LABELS: Record<HalftoneColor, string> = { form: 'Plant form', projectType: 'Project type', species: 'Selected species', mono: 'Single ink' };
+
+/** The map's display controls on its toolbar: Pins | Halftone, and in Halftone what dot size and ink encode. */
+function MapModeControls({ view, speciesCount, onChange }: { view: HalftoneView; speciesCount: number; onChange: (change: Partial<HalftoneView>) => void }) {
+  return (
+    <>
+      <div class="map-mode-switch" role="group" aria-label="Map display">
+        {(['pins', 'halftone'] as const).map((m) => (
+          <button key={m} type="button" class="map-tool" aria-pressed={view.mode === m} onClick={() => onChange({ mode: m })}>
+            {m === 'pins' ? 'Pins' : 'Halftone'}
+          </button>
+        ))}
+      </div>
+      {view.mode === 'halftone' && (
+        <>
+          <label>
+            Size
+            <select value={view.encode} onChange={(e) => onChange({ encode: (e.currentTarget as HTMLSelectElement).value as HalftoneEncode })}>
+              {(Object.keys(ENCODE_LABELS) as HalftoneEncode[]).map((k) => (
+                <option key={k} value={k}>
+                  {ENCODE_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Color
+            <select value={view.color} onChange={(e) => onChange({ color: (e.currentTarget as HTMLSelectElement).value as HalftoneColor })}>
+              {(Object.keys(COLOR_LABELS) as HalftoneColor[]).map((k) => (
+                <option key={k} value={k} disabled={k === 'species' && speciesCount === 0}>
+                  {COLOR_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+    </>
+  );
+}
+
 function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 }
@@ -80,6 +140,7 @@ function resultKey(q: AtlasQuery): string {
 export default function Atlas() {
   const { index, error } = useIndex();
   const MapView = useMapView();
+  const halftoneMeta = useHalftoneMeta();
   const [query, setQuery] = useState<AtlasQuery>(() => parseAtlasQuery(typeof location === 'undefined' ? '' : location.search));
   const [position] = useState(() => mapPosition(query));
   const [overlays] = useState(() => (query.extra.overlays ?? '').split(',').filter(Boolean));
@@ -93,6 +154,8 @@ export default function Atlas() {
   const [frame, setFrame] = useState<[number, number, number, number] | undefined>(undefined);
   const [drawRequest, setDrawRequest] = useState(0);
   const [mapStatus, setMapStatus] = useState('');
+  // The halftone re-bins only when the zoom crosses a tier, never on every move.
+  const [tier, setTier] = useState(() => tierZoom(mapPosition(query)?.zoom ?? 5));
   const pushNext = useRef(false);
   const opened = useRef(false);
 
@@ -127,6 +190,28 @@ export default function Atlas() {
   const result = useMemo(() => (index ? queryAtlas(index, query, { searchHits: hits }) : undefined), [index, key, hits]);
   const counts = useMemo(() => (index ? atlasFacetCounts(index, query, { searchHits: hits }) : {}), [index, key, hits]);
   const drawn = useMemo(() => (index && result ? projectFeatures(index.records, atlasMapResults(result)) : undefined), [index, result]);
+  const speciesCount = query.species.length;
+  const view = halftoneView(query.extra, result?.plantFilterActive ?? false, speciesCount);
+  const halftoneProjects = useMemo(() => (result ? atlasHalftoneProjects(result) : []), [result]);
+  const speciesKey = query.species.join(',');
+  const halftone = useMemo(() => {
+    if (view.mode !== 'halftone' || !halftoneMeta) return undefined;
+    return binHalftone(halftoneProjects, {
+      zoom: tier,
+      encode: view.encode,
+      color: view.color,
+      inks: view.color === 'form' ? halftoneMeta.inks.form : view.color === 'projectType' ? halftoneMeta.inks.projectType : undefined,
+      species: query.species,
+      speciesInks: halftoneMeta.species,
+      neutral: halftoneMeta.neutral,
+      radii: halftoneMeta.radii,
+    });
+    // speciesKey stands for query.species.
+  }, [halftoneProjects, halftoneMeta, view.mode, view.encode, view.color, tier, speciesKey]);
+  // With exactly one species in the Species panel under a plant filter, its native states tint the map under the marks (D48).
+  const native = result?.plantFilterActive && result.species.length === 1 ? ((result.species[0].record.facets['plant.nativeTo'] as string[] | undefined) ?? []) : undefined;
+  const nativeKey = native?.join(',');
+  const nativeStates = useMemo(() => native, [nativeKey]);
   const areaValue = query.extra.area ?? '';
   const area = useMemo(() => parseArea(areaValue), [areaValue]);
   // The map reads picked regions under the overlays' own facets (`project.state`); the Atlas holds them as `geo.*`.
@@ -263,9 +348,24 @@ export default function Atlas() {
             area={area}
             onArea={setArea}
             drawRequest={drawRequest}
+            mode={view.mode}
+            halftone={halftone?.features}
+            nativeStates={nativeStates}
+            tools={
+              <MapModeControls
+                view={view}
+                speciesCount={speciesCount}
+                onChange={(change) => {
+                  // The display is a view setting, like the camera and overlays: it replaces the history entry.
+                  pushNext.current = false;
+                  setQuery((q) => ({ ...q, extra: withHalftoneView(q.extra, change, result.plantFilterActive, q.species.length) }));
+                }}
+              />
+            }
             unsupportedNote="This browser can't draw the map (it needs WebGL). The filters and both results panels still work; filter by place with State and Ecoregion under Spatial."
             onMove={(pos, bounds) => {
               setFrame(bounds);
+              setTier(tierZoom(pos.zoom));
               // The first report is the opening view; only a move the reader makes goes into the URL.
               if (opened.current) {
                 pushNext.current = false;

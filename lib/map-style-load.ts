@@ -6,6 +6,7 @@ import { dataRules, resolveColor, rootTokens } from './contrast';
 import { buildMapStyle, CLUSTER, WEIGHT_NAMES, type MapTokens } from './map-style';
 import { loadOverlays, OVERLAYS_FILE, prepareOverlays } from './overlays-load';
 import type { StyleSpecification } from 'maplibre-gl';
+import vocab from '../config/vocab.json' with { type: 'json' };
 
 export const TOKEN_FILES = ['primitives.css', 'semantic.css', 'components.css', 'content.css', 'map.css'];
 
@@ -32,15 +33,28 @@ export function mapTokens(tokens: Map<string, string>): MapTokens {
   };
 }
 
-/** Project types with the token each one's accent names, from the data-project-type rules in content.css. */
-export function projectTypeTokens(root: string): { id: string; token: string }[] {
-  return dataRules(join(tokenDir(root), 'content.css'))
-    .filter((r) => r.attr === 'project-type' && r.prop === '--accent')
+/** The token each value's accent names, from content.css's `[data-<attr>]` rules, in the vocabulary's order when given. */
+function accentTokens(root: string, attr: string, order?: readonly { id: string }[]): { id: string; token: string }[] {
+  const out = dataRules(join(tokenDir(root), 'content.css'))
+    .filter((r) => r.attr === attr && r.prop === '--accent')
     .map((r) => {
       const m = /^var\((--[\w-]+)\)$/.exec(r.expr);
-      if (!m) throw new Error(`project type ${r.value}'s accent is not a token: ${r.expr}`);
+      if (!m) throw new Error(`${attr} ${r.value}'s accent is not a token: ${r.expr}`);
       return { id: r.value, token: m[1] };
     });
+  if (!order) return out;
+  const rank = new Map(order.map((v, i) => [v.id, i]));
+  return out.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+}
+
+/** Project types with the token each one's accent names, from the data-project-type rules in content.css, in vocabulary order. */
+export function projectTypeTokens(root: string): { id: string; token: string }[] {
+  return accentTokens(root, 'project-type', vocab.projectType);
+}
+
+/** Plant forms with the token each one's accent names, from the data-form rules in content.css, in vocabulary order. */
+export function formTokens(root: string): { id: string; token: string }[] {
+  return accentTokens(root, 'form', vocab.form);
 }
 
 /** Label font stacks: the body font's family with the body and strong weights' names. */
@@ -74,6 +88,7 @@ export function mapBuildFor(
     base: opts.base,
     basemap: present ? opts.basemap : null,
     projectTypes: projectTypeTokens(root),
+    forms: formTokens(root),
     fonts: { regular: fonts.regular, strong: fonts.strong },
     cluster: CLUSTER,
     bounds: statesBbox(root, 0),

@@ -10,8 +10,9 @@ import { loadGeo, statesBbox } from '../lib/geo-load';
 import { glyphRanges, loadGlyphFont } from '../lib/glyph-fonts';
 import { decodeRange, GLYPH_BUFFER } from '../lib/glyphs';
 import { projectFeatures } from '../lib/map-data';
-import { BOX_SOURCE, CLUSTER, DRAFT_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE } from '../lib/map-style';
-import { loadTokens, mapFonts, mapStyleFor, mapTokens, projectTypeTokens } from '../lib/map-style-load';
+import { BOX_LAYERS, BOX_SOURCE, CLUSTER, DRAFT_SOURCE, HALFTONE_KEY, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE, type HalftoneMeta } from '../lib/map-style';
+import { formTokens, loadTokens, mapFonts, mapStyleFor, mapTokens, projectTypeTokens } from '../lib/map-style-load';
+import { binHalftone } from '../lib/halftone';
 import { FIXTURES, ROOT } from './helpers';
 
 const opts = { base: site.base, basemap: site.basemap.file };
@@ -74,7 +75,7 @@ describe('the map style', () => {
   it('includes the basemap only when the extract is published', () => {
     expect(Object.keys(mapStyleFor(ROOT, opts).sources)).toContain('basemap');
     const bare = mapStyleFor(ROOT, { ...opts, publicDir: '/nonexistent' });
-    const own = [BOX_SOURCE, DRAFT_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE];
+    const own = [BOX_SOURCE, DRAFT_SOURCE, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE];
     expect(Object.keys(bare.sources).sort()).toEqual(own.sort());
     expect(bare.layers.every((l) => !('source' in l) || own.includes(l.source))).toBe(true);
   });
@@ -94,6 +95,58 @@ describe('the map style', () => {
     expect([f.regular, f.strong]).toEqual(['Montserrat Regular', 'Montserrat SemiBold']);
     const used = new Set(JSON.stringify(traced).match(/Montserrat [A-Za-z]+/g));
     expect([...used].sort()).toEqual([f.regular, f.strong].sort());
+  });
+});
+
+describe('the halftone layer', () => {
+  const sentinel = { color: (n: string) => `token(${n})`, num: t.num };
+  const traced = mapStyleFor(ROOT, { ...opts, tokens: sentinel });
+  const style = mapStyleFor(ROOT, opts);
+  const meta = (style.metadata as Record<string, unknown>)[HALFTONE_KEY] as HalftoneMeta;
+  const inks = [...new Set([...Object.values(meta.inks.form), ...Object.values(meta.inks.projectType), ...meta.species, meta.neutral])];
+
+  it('is one circle layer, hidden until Halftone mode, over the roads and boundaries and under the labels and the drawn area', () => {
+    const ids = style.layers.map((l) => l.id);
+    const at = ids.indexOf(HALFTONE_LAYERS[0]);
+    expect(style.layers[at]).toMatchObject({ type: 'circle', source: HALFTONE_SOURCE, layout: { visibility: 'none' } });
+    for (const below of ['water', 'coast', 'roads-highway', 'roads-major', 'boundaries']) expect(ids.indexOf(below), below).toBeLessThan(at);
+    for (const above of ['places-region', 'places-locality', BOX_LAYERS[0], BOX_LAYERS[1]]) expect(ids.indexOf(above), above).toBeGreaterThan(at);
+    const bare = mapStyleFor(ROOT, { ...opts, publicDir: '/nonexistent' }).layers.map((l) => l.id);
+    expect(bare.indexOf(HALFTONE_LAYERS[0])).toBeLessThan(bare.indexOf(BOX_LAYERS[0]));
+  });
+
+  it('takes every ink, the knockout stroke, and the radii from tokens', () => {
+    const layer = JSON.stringify(traced.layers.find((l) => l.id === HALFTONE_LAYERS[0]));
+    for (const ink of inks) expect(layer).toContain(`token(${ink})`);
+    expect(layer).toContain('token(--map-halftone-stroke)');
+    expect(meta.neutral).toBe('--map-halftone-neutral');
+    expect(meta.radii).toEqual({ min: t.num('--map-halftone-radius-min'), max: t.num('--map-halftone-radius-max'), rosetteMax: t.num('--map-halftone-rosette-max'), stroke: t.num('--map-line-halftone') });
+    // The metadata names tokens, never colors.
+    expect(literalColors(meta)).toEqual([]);
+  });
+
+  it('inks forms and project types by their content.css accents, in vocabulary order', () => {
+    expect(Object.entries(meta.inks.form)).toEqual(formTokens(ROOT).map((f) => [f.id, f.token]));
+    expect(Object.keys(meta.inks.form)).toEqual(vocab.form.map((f) => f.id));
+    expect(Object.keys(meta.inks.projectType)).toEqual(vocab.projectType.map((f) => f.id));
+    expect(meta.inks.form).toMatchObject({ tree: '--p-green', shrub: '--p-teal', graminoid: '--p-ochre', bulb: '--p-vermillion' });
+  });
+
+  it('every halftone ink holds 3:1 against the land', () => {
+    for (const ink of inks) expect(contrast(t.color(ink), t.color('--map-land')), ink).toBeGreaterThanOrEqual(3);
+  });
+
+  it('maps every ink the engine draws to its color, so no dot falls through to the neutral by accident', () => {
+    const layer = style.layers.find((l) => l.id === HALFTONE_LAYERS[0]) as { paint: Record<string, unknown> };
+    const match = layer.paint['circle-color'] as unknown[];
+    const listed = new Set(match.slice(2, -1).filter((_, i) => i % 2 === 0));
+    const { index } = buildData({ dataRoot: FIXTURES });
+    const projects = index.records
+      .filter((r) => r.type === 'project' && r.card.location)
+      .map((r) => ({ key: r.key, lon: (r.card.location as number[])[0], lat: (r.card.location as number[])[1], projectType: String(r.card.projectType), plants: [] }));
+    const out = binHalftone(projects, { zoom: 6, encode: 'projects', color: 'projectType', inks: meta.inks.projectType, neutral: meta.neutral });
+    expect(out.features.features.length).toBeGreaterThan(0);
+    for (const f of out.features.features) expect(listed.has(f.properties.ink) || f.properties.ink === meta.neutral, f.properties.ink).toBe(true);
   });
 });
 

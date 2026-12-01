@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import stylelint from 'stylelint';
 import { contrast, dataRules, resolveColor, rootTokens } from '../lib/contrast';
 import { ROOT } from './helpers';
+import { DEFAULT_SPECIES_INKS } from '../lib/halftone';
 import vocab from '../config/vocab.json' with { type: 'json' };
 
 const T = (f: string) => join(ROOT, 'site/src/styles/tokens', f);
@@ -31,6 +32,10 @@ describe('contrast', () => {
     for (const r of rules.filter((x) => x.attr === 'form' || x.attr === 'project-type')) {
       expect(contrast(resolveColor(r.expr, tokens), WHITE), `${r.attr}=${r.value}`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('the halftone’s species inks hold 3:1 against white', () => {
+    for (const ink of DEFAULT_SPECIES_INKS) expect(contrast(color(ink), WHITE), ink).toBeGreaterThanOrEqual(3);
   });
 
   it('every bloom color has a swatch, distinguishable from the white ground or its black frame at 3:1', () => {

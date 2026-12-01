@@ -27,15 +27,22 @@
  * rules in lib/draw-area.ts, and hands back the closed ring; `area` is drawn
  * in the selection style under the projects.
  *
- * A choropleth overlay (the plant use) has no data of its own: with `use`,
+ * Halftone mode (the Atlas, `mode="halftone"`): the project layers are
+ * hidden and the `halftone` features, binned by the page with
+ * lib/halftone.ts, draw in their own circle layer, over the overlays and
+ * roads and under the labels and the drawn area. The page's own controls
+ * for it go on the toolbar (`tools`).
+ *
+ * A choropleth overlay has no data of its own: with `use`,
  * it colors the regions of the first of its region overlays that is on (the
  * last when none is), by the figures `use` gives for that overlay, and its
  * legend gives the steps and the number of projects behind them.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { render } from 'preact';
+import { render, type ComponentChildren } from 'preact';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
-import { BOUNDS_KEY, BOX_LAYERS, BOX_SOURCE, DETAIL_ZOOM, DRAFT_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
+import type { HalftoneResult, MapMode } from '../../../lib/halftone';
+import { BOUNDS_KEY, BOX_LAYERS, BOX_SOURCE, DETAIL_ZOOM, DRAFT_SOURCE, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
 import { highlightFeatures, paletteFeatures, projectFeatures, type Bounds } from '../../../lib/map-data';
 import { pickedRegions, type MapPosition } from '../../../lib/filter';
 import { activeRegion, beforeLayer, choroplethLayers, choroplethPaint, choroplethSteps, layerList, overlaySource, pickedFilter, pickedLayers, pickLayer, type LegendItem, type OverlayMeta } from '../../../lib/overlays';
@@ -137,6 +144,12 @@ export interface MapViewProps {
   onArea?: (ring: Ring | undefined) => void;
   /** Changing this to a new number starts drawing an area (the Filters rail's *Draw area*). */
   drawRequest?: number;
+  /** What the map draws the projects as: discrete pins (default), or the halftone field in `halftone`. */
+  mode?: MapMode;
+  /** The halftone dots (`binHalftone(...).features`), drawn in Halftone mode; updates redraw. */
+  halftone?: HalftoneResult['features'];
+  /** The page's own controls, first on the map's toolbar (the Atlas's display mode switch). */
+  tools?: ComponentChildren;
 }
 
 const DRAW_HELP = 'Click to place corners · Double-click or press Enter to finish · Backspace undoes · Esc cancels';
@@ -183,7 +196,7 @@ function popupContent(rec: IndexRecord | undefined, p: { name: string; url: stri
   return body;
 }
 
-export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest }: MapViewProps) {
+export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | undefined>(undefined);
   const added = useRef(new Map<string, Promise<void>>());
@@ -271,7 +284,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         });
         m.on('moveend', report);
         // How many project and palette marks are drawn, for the built-site check (scripts/a11y.ts) and assistive text.
-        m.on('idle', () => !cancelled && setRendered(m.queryRenderedFeatures({ layers: [PROJECT_LAYERS[0], PROJECT_LAYERS[2], PALETTE_LAYERS[0]] }).length));
+        m.on('idle', () => !cancelled && setRendered(m.queryRenderedFeatures({ layers: [PROJECT_LAYERS[0], PROJECT_LAYERS[2], PALETTE_LAYERS[0], HALFTONE_LAYERS[0]].filter((l) => m.getLayer(l)) }).length));
         m.on('error', (e) => console.warn('map:', e.error?.message ?? e));
 
         // A cluster zooms in to where it splits; a project opens a popup linking its page.
@@ -364,7 +377,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   }, []);
 
   /** Where an overlay's layers go: under the next overlay up already on the map, else under the water (or, without a basemap, the drawn area, which stays over the overlays). */
-  const placeBefore = (m: MapLibreMap, id: string) => beforeLayer(registry, id, (l) => Boolean(m.getLayer(l)), m.getLayer(OVERLAY_BEFORE) ? OVERLAY_BEFORE : BOX_LAYERS[0]);
+  const placeBefore = (m: MapLibreMap, id: string) => beforeLayer(registry, id, (l) => Boolean(m.getLayer(l)), m.getLayer(OVERLAY_BEFORE) ? OVERLAY_BEFORE : m.getLayer(HALFTONE_LAYERS[0]) ? HALFTONE_LAYERS[0] : BOX_LAYERS[0]);
 
   /** An overlay's source and layers, added hidden the first time it is asked for; showing them is the caller's. */
   const ensure = (m: MapLibreMap, o: OverlayMeta): Promise<void> => {
@@ -443,6 +456,22 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     m.getSource<GeoJSONSource>(PROJECT_SOURCE)?.setData(features as GeoJSONSourceSpecification['data'] & object);
     m.getSource<GeoJSONSource>(PALETTE_SOURCE)?.setData((palettes ?? { type: 'FeatureCollection', features: [] }) as GeoJSONSourceSpecification['data'] & object);
   }, [status, features, palettes]);
+
+  // Pins or Halftone: show one set of project marks.
+  useEffect(() => {
+    const m = mapRef.current;
+    if (status !== 'ready' || !m) return;
+    const dots = mode === 'halftone';
+    for (const l of PROJECT_LAYERS) if (m.getLayer(l)) m.setLayoutProperty(l, 'visibility', dots ? 'none' : 'visible');
+    for (const l of HALFTONE_LAYERS) if (m.getLayer(l)) m.setLayoutProperty(l, 'visibility', dots ? 'visible' : 'none');
+  }, [status, mode]);
+
+  // Redraw the halftone field when the page re-bins it.
+  useEffect(() => {
+    const m = mapRef.current;
+    if (status !== 'ready' || !m) return;
+    m.getSource<GeoJSONSource>(HALFTONE_SOURCE)?.setData((halftone ?? { type: 'FeatureCollection', features: [] }) as never);
+  }, [status, halftone]);
 
   // Ring the highlighted projects.
   const highlightKey = (highlight ?? []).join(',');
@@ -708,8 +737,101 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const areaTool = Boolean(onArea) && status === 'ready';
   const hasUse = useLegends.length > 0;
 
+  const panelEl = (showList || legends.length > 0 || native || tools || hasUse) && registry.length > 0 && (!fill || panelOpen) && (
+    <div class="map-panel" id={fill ? "map-overlays-panel" : undefined}>
+      {tools && (
+        <div class="map-tools" role="group" aria-labelledby="map-tools-title">
+          <p id="map-tools-title" class="map-legend-title">
+            Filter by area
+          </p>
+          <div class="map-tool-buttons">
+            <button type="button" class="map-tool" aria-pressed={drawing} onClick={() => setDrawing((d) => !d)}>
+              {drawing ? 'Cancel box' : 'Draw a box'}
+            </button>
+            <button type="button" class="map-tool" onClick={useView}>
+              Use this view
+            </button>
+            {boxFilter && (
+              <button type="button" class="link-button" onClick={() => onBox?.(undefined)}>
+                Clear the box
+              </button>
+            )}
+          </div>
+          <p class="map-hint" aria-live="polite">
+            {drawing
+              ? 'Drag across the map to draw the box. Escape cancels.'
+              : pickable.length
+                ? `Click a region on the ${pickable.map((o) => o.label.toLowerCase()).join(' or ')} layer to filter by it; click it again to remove it.`
+                : 'Switch on a region layer to pick regions on the map.'}
+          </p>
+        </div>
+      )}
+      {showList && (
+        <fieldset class="map-layers">
+          <legend>Layers</legend>
+          {registry.filter((o) => o.kind !== 'choropleth' || use).map((o) => (
+            <label key={o.id}>
+              <input type="checkbox" checked={o.alwaysOn || on.includes(o.id)} disabled={o.alwaysOn} onChange={(e) => toggle(o.id, (e.currentTarget as HTMLInputElement).checked)} />
+              {o.label}
+              {o.alwaysOn && <span class="muted"> (always on)</span>}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {native && (
+        <div class="map-legend-block">
+          <p class="map-legend-title">Native range</p>
+          <ul role="list" class="map-legend-items">
+            <li>
+              <span class="map-swatch map-swatch-fill map-swatch-native" aria-hidden="true" />
+              {(nativeStates ?? []).join(', ')}
+            </li>
+          </ul>
+        </div>
+      )}
+      {useLegends.map(({ o, region, figures, steps }) => (
+        <div class="map-legend-block" key={o.id}>
+          <p class="map-legend-title">
+            {o.label}
+            {region ? ` (${region.label.toLowerCase()})` : ''}
+          </p>
+          {figures && steps.length ? (
+            <>
+              <ul role="list" class="map-legend-items">
+                {steps.map((s) => (
+                  <li key={s.min}>
+                    <Swatch item={{ label: '', color: s.color, mark: 'fill' }} />
+                    {stepLabel(s.min, s.max)}
+                  </li>
+                ))}
+              </ul>
+              <p class="map-hint">
+                Projects listing the matching plants, in each region: {figures.projects} {figures.projects === 1 ? 'project' : 'projects'} in all. The library reflects the projects entered, not the region's planting as a whole.
+              </p>
+            </>
+          ) : (
+            <p class="map-hint">Search or filter for plants to see where they are used.</p>
+          )}
+        </div>
+      ))}
+      {legends.map((o) => (
+        <div class="map-legend-block" key={o.id}>
+          <p class="map-legend-title">{o.label}</p>
+          <ul role="list" class="map-legend-items">
+            {o.legend.map((item) => (
+              <li key={item.label}>
+                <Swatch item={item} />
+                {item.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
-    <div class={compact ? 'map-view map-view-compact' : fill ? 'map-view map-view-fill' : 'map-view'} data-status={status} data-projects-rendered={rendered} data-projects-drawn={features?.features.length}>
+    <div class={compact ? 'map-view map-view-compact' : fill ? 'map-view map-view-fill' : 'map-view'} data-status={status} data-projects-rendered={rendered} data-projects-drawn={features?.features.length} data-map-mode={mode}>
       <div ref={box} class="map-canvas" role="region" aria-label={label} />
       {drawing && (
         <div class="map-draw" onPointerDown={drawStart} onPointerMove={drawMove} onPointerUp={drawEnd} onPointerCancel={() => setDrag(undefined)}>
@@ -723,32 +845,40 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
       )}
       {status === 'unsupported' && <p class="map-note">{unsupportedNote ?? "This browser can't draw the map (it needs WebGL). The list view shows the same entries."}</p>}
       {status === 'error' && <p class="map-note">The map didn't load: {message}</p>}
-      {fill && registry.length > 0 && (showList || legends.length > 0 || areaTool) && (
-        <div class="map-toolbar" role="toolbar" aria-label="Map tools">
-          {(showList || legends.length > 0) && (
-            <button type="button" class="map-tool map-panel-toggle" aria-expanded={panelOpen} aria-controls="map-overlays-panel" onClick={() => setPanelOpen((o) => !o)}>
-              Overlays
-            </button>
+      {fill ? (
+        <div class="map-float">
+          {registry.length > 0 && (showList || legends.length > 0 || areaTool || Boolean(pageTools)) && (
+          <div class="map-toolbar" role="toolbar" aria-label="Map tools">
+            {pageTools}
+            {(showList || legends.length > 0) && (
+              <button type="button" class="map-tool map-panel-toggle" aria-expanded={panelOpen} aria-controls="map-overlays-panel" onClick={() => setPanelOpen((o) => !o)}>
+                Overlays
+              </button>
+            )}
+            {areaTool && (
+              <button
+                type="button"
+                class="map-tool"
+                aria-pressed={drawMode !== undefined}
+                onClick={() => {
+                  setDrawNote('');
+                  setDrawMode((d) => (d ? undefined : 'polygon'));
+                }}
+              >
+                Draw area
+              </button>
+            )}
+            {areaTool && area && !drawMode && (
+              <button type="button" class="map-tool" onClick={() => onArea?.(undefined)}>
+                Clear drawn area
+              </button>
+            )}
+          </div>
           )}
-          {areaTool && (
-            <button
-              type="button"
-              class="map-tool"
-              aria-pressed={drawMode !== undefined}
-              onClick={() => {
-                setDrawNote('');
-                setDrawMode((d) => (d ? undefined : 'polygon'));
-              }}
-            >
-              Draw area
-            </button>
-          )}
-          {areaTool && area && !drawMode && (
-            <button type="button" class="map-tool" onClick={() => onArea?.(undefined)}>
-              Clear drawn area
-            </button>
-          )}
+          {panelEl}
         </div>
+      ) : (
+        panelEl
       )}
       {drawMode && (
         <div class="map-draw-banner" role="group" aria-label="Drawing an area">
@@ -786,98 +916,6 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         <p class="visually-hidden" aria-live="polite">
           {drawNote}
         </p>
-      )}
-      {(showList || legends.length > 0 || native || tools || hasUse) && registry.length > 0 && (!fill || panelOpen) && (
-        <div class="map-panel" id={fill ? "map-overlays-panel" : undefined}>
-          {tools && (
-            <div class="map-tools" role="group" aria-labelledby="map-tools-title">
-              <p id="map-tools-title" class="map-legend-title">
-                Filter by area
-              </p>
-              <div class="map-tool-buttons">
-                <button type="button" class="map-tool" aria-pressed={drawing} onClick={() => setDrawing((d) => !d)}>
-                  {drawing ? 'Cancel box' : 'Draw a box'}
-                </button>
-                <button type="button" class="map-tool" onClick={useView}>
-                  Use this view
-                </button>
-                {boxFilter && (
-                  <button type="button" class="link-button" onClick={() => onBox?.(undefined)}>
-                    Clear the box
-                  </button>
-                )}
-              </div>
-              <p class="map-hint" aria-live="polite">
-                {drawing
-                  ? 'Drag across the map to draw the box. Escape cancels.'
-                  : pickable.length
-                    ? `Click a region on the ${pickable.map((o) => o.label.toLowerCase()).join(' or ')} layer to filter by it; click it again to remove it.`
-                    : 'Switch on a region layer to pick regions on the map.'}
-              </p>
-            </div>
-          )}
-          {showList && (
-            <fieldset class="map-layers">
-              <legend>Layers</legend>
-              {registry.filter((o) => o.kind !== 'choropleth' || use).map((o) => (
-                <label key={o.id}>
-                  <input type="checkbox" checked={o.alwaysOn || on.includes(o.id)} disabled={o.alwaysOn} onChange={(e) => toggle(o.id, (e.currentTarget as HTMLInputElement).checked)} />
-                  {o.label}
-                  {o.alwaysOn && <span class="muted"> (always on)</span>}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {native && (
-            <div class="map-legend-block">
-              <p class="map-legend-title">Native range</p>
-              <ul role="list" class="map-legend-items">
-                <li>
-                  <span class="map-swatch map-swatch-fill map-swatch-native" aria-hidden="true" />
-                  {(nativeStates ?? []).join(', ')}
-                </li>
-              </ul>
-            </div>
-          )}
-          {useLegends.map(({ o, region, figures, steps }) => (
-            <div class="map-legend-block" key={o.id}>
-              <p class="map-legend-title">
-                {o.label}
-                {region ? ` (${region.label.toLowerCase()})` : ''}
-              </p>
-              {figures && steps.length ? (
-                <>
-                  <ul role="list" class="map-legend-items">
-                    {steps.map((s) => (
-                      <li key={s.min}>
-                        <Swatch item={{ label: '', color: s.color, mark: 'fill' }} />
-                        {stepLabel(s.min, s.max)}
-                      </li>
-                    ))}
-                  </ul>
-                  <p class="map-hint">
-                    Projects listing the matching plants, in each region: {figures.projects} {figures.projects === 1 ? 'project' : 'projects'} in all. The library reflects the projects entered, not the region's planting as a whole.
-                  </p>
-                </>
-              ) : (
-                <p class="map-hint">Search or filter for plants to see where they are used.</p>
-              )}
-            </div>
-          ))}
-          {legends.map((o) => (
-            <div class="map-legend-block" key={o.id}>
-              <p class="map-legend-title">{o.label}</p>
-              <ul role="list" class="map-legend-items">
-                {o.legend.map((item) => (
-                  <li key={item.label}>
-                    <Swatch item={item} />
-                    {item.label}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );

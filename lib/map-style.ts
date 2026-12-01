@@ -13,6 +13,7 @@
  */
 import type { StyleSpecification, LayerSpecification, ExpressionSpecification } from 'maplibre-gl';
 import { OVERLAYS_KEY, type OverlayMeta } from './overlays';
+import { DEFAULT_NEUTRAL, DEFAULT_SPECIES_INKS, type HalftoneRadii } from './halftone';
 
 export interface MapTokens {
   /** A color token's value: `color('--map-land')`. */
@@ -28,6 +29,8 @@ export interface MapStyleOptions {
   basemap: string | null;
   /** Project types in vocabulary order, each with the token its accent resolves to. */
   projectTypes: { id: string; token: string }[];
+  /** Plant forms in vocabulary order, each with the token its accent resolves to (the halftone's Plant form inks). */
+  forms?: { id: string; token: string }[];
   /** Font stack names for labels, matching the glyph folders. */
   fonts: { regular: string; strong: string };
   /** Clustering, shared with the test that checks marks don't overlap. */
@@ -74,6 +77,20 @@ export const BOX_LAYERS = ['bbox-fill', 'bbox-line'] as const;
 /** An area being drawn: the path through its corners so far, and the corners, over every mark. */
 export const DRAFT_SOURCE = 'area-draft';
 export const DRAFT_LAYERS = ['area-draft-line', 'area-draft-corners'] as const;
+
+/** The Atlas's Halftone mode: one circle layer drawing `binHalftone`'s dots (lib/halftone.ts), over the overlays and roads, under the labels and the drawn area. */
+export const HALFTONE_SOURCE = 'halftone';
+export const HALFTONE_LAYERS = ['halftone-dots'] as const;
+/** Style metadata key holding the halftone's inks (token names, by color mode) and radii, which the client hands to `binHalftone`. */
+export const HALFTONE_KEY = 'plant-library:halftone';
+
+/** What the style's metadata tells the client about the halftone: ink tokens by color mode, the neutral ink, and the radii in px. */
+export interface HalftoneMeta {
+  inks: { form: Record<string, string>; projectType: Record<string, string> };
+  species: string[];
+  neutral: string;
+  radii: HalftoneRadii;
+}
 
 /** Style metadata key holding the opening view's bounds. */
 export const BOUNDS_KEY = 'plant-library:bounds';
@@ -206,22 +223,49 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
       },
     },
   ];
+  // Halftone dots: each feature names its ink token, and the style maps every ink to its color, so colors stay in the style (P9).
+  const forms = o.forms ?? [];
+  const halftoneMeta: HalftoneMeta = {
+    inks: { form: Object.fromEntries(forms.map((f) => [f.id, f.token])), projectType: Object.fromEntries(o.projectTypes.map((p) => [p.id, p.token])) },
+    species: [...DEFAULT_SPECIES_INKS],
+    neutral: DEFAULT_NEUTRAL,
+    radii: { min: t.num('--map-halftone-radius-min'), max: t.num('--map-halftone-radius-max'), rosetteMax: t.num('--map-halftone-rosette-max'), stroke: t.num('--map-line-halftone') },
+  };
+  const inkTokens = [...new Set([...forms.map((f) => f.token), ...o.projectTypes.map((p) => p.token), ...halftoneMeta.species])].sort();
+  const halftone: LayerSpecification[] = [
+    {
+      id: HALFTONE_LAYERS[0],
+      type: 'circle',
+      source: HALFTONE_SOURCE,
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-color': ['match', ['get', 'ink'], ...inkTokens.flatMap((k) => [k, t.color(k)]), t.color(DEFAULT_NEUTRAL)] as unknown as ExpressionSpecification,
+        'circle-radius': ['get', 'radius'],
+        'circle-stroke-color': t.color('--map-halftone-stroke'),
+        'circle-stroke-width': ['get', 'stroke'],
+      },
+    },
+  ];
   const [earth, ...rest] = basemap;
+  // Labels stay over the halftone dots, carried by their halos.
+  const ground = rest.filter((l) => l.type !== 'symbol');
+  const labels = rest.filter((l) => l.type === 'symbol');
 
   return {
     version: 8,
     name: 'Plant Library',
-    metadata: { [BOUNDS_KEY]: o.bounds, [OVERLAYS_KEY]: o.overlays ?? [] },
+    metadata: { [BOUNDS_KEY]: o.bounds, [OVERLAYS_KEY]: o.overlays ?? [], [HALFTONE_KEY]: halftoneMeta },
     glyphs: `${o.base}map/glyphs/{fontstack}/{range}.pbf`,
     sources: {
       ...(o.basemap ? { [BASEMAP_SOURCE]: { type: 'vector' as const, url: `pmtiles://${o.base}${o.basemap}`, attribution: BASEMAP_ATTRIBUTION } } : {}),
       [NATIVE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [BOX_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      [HALFTONE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [PROJECT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: o.cluster.radius, clusterMaxZoom: o.cluster.maxZoom },
       [PALETTE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [HIGHLIGHT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [DRAFT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
-    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...rest, ...box, ...projects, ...palettes, ...highlight, ...draft],
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...ground, ...halftone, ...labels, ...box, ...projects, ...palettes, ...highlight, ...draft],
   };
 }

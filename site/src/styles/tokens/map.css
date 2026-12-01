@@ -42,6 +42,18 @@
     --map-choropleth-outline: var(--p-vermillion-400);
     --map-choropleth-opacity: 0.85;
 
+    /* The Atlas's Halftone mode (lib/halftone.ts): hard-edged ink dots on a
+       hexagonal screen. Ink hues are the form, project type, and species
+       accents from content.css; these set the sizes, the knockout stroke
+       around rosette sub-dots, and the ink for Single ink and anything
+       uncategorized. */
+    --map-halftone-radius-min: 2.5px;
+    --map-halftone-radius-max: 9px;
+    --map-halftone-rosette-max: 5.5px;
+    --map-halftone-stroke: var(--p-white);
+    --map-halftone-neutral: var(--p-black);
+    --map-line-halftone: 0.75px;
+
     /* A single plant's native range in the map view. */
     --map-native-range: var(--p-green-100);
     --map-native-range-outline: var(--p-green);

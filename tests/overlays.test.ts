@@ -38,8 +38,9 @@ describe('the overlay registry', () => {
     expect(overlayProblems(config, schemas)).toEqual([]);
   });
 
-  it('lists projects (always on), ecoregions, counties, states, and the plant-use choropleth, bottom to top', () => {
-    expect(config.overlays.map((o) => o.id)).toEqual(['projects', 'ecoregions', 'counties', 'states', 'plant-use']);
+  it('lists projects (always on), ecoregions, counties, and states, bottom to top; the plant-use choropleth is retired (D77)', () => {
+    expect(config.overlays.map((o) => o.id)).toEqual(['projects', 'ecoregions', 'counties', 'states']);
+    expect(config.overlays.some((o) => o.kind === 'choropleth')).toBe(false);
     expect(config.overlays.find((o) => o.id === 'projects')?.alwaysOn).toBe(true);
   });
 
@@ -73,15 +74,22 @@ describe('the overlay registry', () => {
   });
 
   it('a choropleth draws by region overlays below it that draw regions from a file, and is nothing else', () => {
+    // The fixture registry keeps a choropleth, the kind still being one a registry may name.
+    const fixture = { ...config, overlays: loadOverlays(ROOT, FIXTURE_REGISTRY) };
+    const problems = (change: (c: typeof config) => void) => {
+      const c = clone(fixture);
+      change(c);
+      return overlayProblems(c, schemas, FIXTURE_REGISTRY).map((e) => e.message);
+    };
     const use = (c: typeof config) => c.overlays.find((o) => o.id === 'plant-use')!;
     expect(problems((c) => (use(c).regions = ['nowhere']))).toEqual(['plant-use: unknown region overlay "nowhere"']);
     expect(problems((c) => (use(c).regions = ['projects']))).toEqual(['plant-use: region overlay "projects" draws no regions from a file']);
-    expect(problems((c) => c.overlays.unshift(c.overlays.pop()!))).toContain('plant-use: region overlay "counties" must come before it in the registry, so the choropleth draws over it');
+    expect(problems((c) => c.overlays.unshift(c.overlays.pop()!))).toContain('plant-use: region overlay "park-districts" must come before it in the registry, so the choropleth draws over it');
     expect(problems((c) => delete use(c).regions).join()).toContain("must have required property 'regions'");
     expect(problems((c) => delete use(c).style!.ramp).join()).toContain("must have required property 'ramp'");
     expect(problems((c) => (use(c).data = 'geo/states.topojson')).join()).toContain('must be equal to constant');
-    expect(problems((c) => (c.overlays[3].kind = 'choropleth')).length).toBeGreaterThan(0);
-    expect(problems((c) => (c.overlays[3].regions = ['counties'])).length).toBeGreaterThan(0);
+    expect(problems((c) => (c.overlays[2].kind = 'choropleth')).length).toBeGreaterThan(0);
+    expect(problems((c) => (c.overlays[2].regions = ['park-districts'])).length).toBeGreaterThan(0);
   });
 });
 
@@ -90,7 +98,7 @@ describe('overlays in the style', () => {
   const list = layerList(style);
 
   it('ride in the metadata, and the style stays valid with every overlay on, with and without a basemap', () => {
-    expect(list.map((o) => o.id)).toEqual(['projects', 'ecoregions', 'counties', 'states', 'plant-use']);
+    expect(list.map((o) => o.id)).toEqual(['projects', 'ecoregions', 'counties', 'states']);
     expect(validateStyleMin(allOn(style))).toEqual([]);
     const bare = mapStyleFor(ROOT, { ...opts, publicDir: '/nonexistent' });
     expect(validateStyleMin(allOn({ ...bare, layers: [...bare.layers.slice(0, 1), { id: OVERLAY_BEFORE, type: 'background' }, ...bare.layers.slice(1)] }))).toEqual([]);
@@ -131,12 +139,12 @@ describe('overlays in the style', () => {
     expect(list.find((o) => o.id === 'states')!.legend).toEqual([{ label: 'States', color: t.color('--map-overlay-state'), mark: 'line' }]);
   });
 
-  it('the choropleth has a fill and an edge over each of its regions’ sources, drawing nothing until the map sets its regions', () => {
-    const use = list.find((o) => o.id === 'plant-use')!;
-    expect(use).toMatchObject({ kind: 'choropleth', url: null, regions: ['counties', 'ecoregions', 'states'], legend: [], selectable: false });
+  it('a choropleth (in the fixture registry) has a fill and an edge over each of its regions’ sources, drawing nothing until the map sets its regions', () => {
+    const use = layerList(mapStyleFor(ROOT, { ...opts, overlays: FIXTURE_REGISTRY })).find((o) => o.id === 'plant-use')!;
+    expect(use).toMatchObject({ kind: 'choropleth', url: null, regions: ['park-districts', 'states'], legend: [], selectable: false });
     expect(use.ramp).toEqual([1, 2, 3].map((n) => t.color(`--map-choropleth-${n}`)));
-    expect(use.layers.map((l) => l.id)).toEqual(['counties', 'ecoregions', 'states'].flatMap((r) => choroplethLayers('plant-use', r)));
-    for (const l of use.layers) expect(l).toMatchObject({ source: overlaySource(l.id.split('-')[3]), filter: pickedFilter([]) });
+    expect(use.layers.map((l) => l.id)).toEqual(['park-districts', 'states'].flatMap((r) => choroplethLayers('plant-use', r)));
+    for (const [i, r] of ['park-districts', 'park-districts', 'states', 'states'].entries()) expect(use.layers[i]).toMatchObject({ source: overlaySource(r), filter: pickedFilter([]) });
   });
 
   it('labels stay readable on every overlay fill and choropleth step', () => {
@@ -188,7 +196,7 @@ describe('a new overlay is a data file and a registry entry (P4)', () => {
   });
 
   it('appears in the layer list, in registry order, with its layers and legend', () => {
-    expect(list.map((o) => o.id)).toEqual(['projects', 'park-districts', 'states']);
+    expect(list.map((o) => o.id)).toEqual(['projects', 'park-districts', 'states', 'plant-use']);
     expect(parks).toMatchObject({ label: 'Park districts', kind: 'fill', url: `${site.base}map/overlays/park-districts.json`, alwaysOn: false, selectable: false });
     expect(parks!.layers.map((l) => l.id)).toEqual(['overlay-park-districts-fill', 'overlay-park-districts-line']);
     expect(parks!.legend.map((l) => l.label)).toEqual(['East Park District', 'West Park District']);
