@@ -14,6 +14,12 @@
  * The map draws the projects as Pins or as the Halftone field (`map`,
  * `encode`, `color` in the URL), re-binned only when the results, the
  * halftone options, or the zoom tier change (lib/halftone.ts).
+ *
+ * A link carrying `data-detail` (a results row, a map popover's *Open
+ * details*, a link inside the modal) opens that entry in the detail modal
+ * over the live Atlas, written to the URL as `detail` with its own history
+ * entry (site/src/lib/detail.ts); a modified click still follows the link
+ * to the standalone page.
  */
 import { render, type ComponentType, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -34,6 +40,9 @@ import { atlasHalftoneProjects, atlasMapResults, projectFacts, projectFeatures }
 import { binHalftone, cellDrillDown, cellLookup, halftoneView, OTHER, tierZoom, withHalftoneView, type HalftoneColor, type HalftoneEncode, type HalftoneView } from '../../../lib/halftone';
 import { HALFTONE_KEY, type HalftoneMeta } from '../../../lib/map-style';
 import { url } from '../../../lib/site';
+import { detailDepth, entryLoader, parseDetail, withDetailDepth } from '../lib/detail';
+import { DetailModal } from '../components/ui/DetailModal';
+import { DetailSummary } from '../components/ui/DetailSummary';
 import type { LibraryIndex } from '../../../lib/types';
 import { AtlasFilterRail } from '../components/ui/AtlasFilterRail';
 import { AtlasDrawnArea } from '../components/ui/AtlasDrawnArea';
@@ -169,6 +178,11 @@ export default function Atlas() {
   const [tier, setTier] = useState(() => tierZoom(mapPosition(query)?.zoom ?? 5));
   const pushNext = useRef(false);
   const opened = useRef(false);
+  // The detail modal: what opened it, and whether a close is under way.
+  const opener = useRef<HTMLElement | null>(null);
+  const closing = useRef(false);
+  const loader = useMemo(() => entryLoader(), []);
+  const detailKey = parseDetail(query.extra.detail);
 
   useEffect(() => {
     const fallback = document.getElementById('atlas-fallback');
@@ -176,23 +190,81 @@ export default function Atlas() {
   }, [index]);
 
   useEffect(() => {
-    const onPop = () => setQuery(parseAtlasQuery(location.search));
+    const onPop = () => {
+      closing.current = false;
+      setQuery(parseAtlasQuery(location.search));
+    };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
 
-  // Filters push a history entry; typing search and moving the map replace it.
+  // A URL that opens with a modal gets the Atlas entry under it, so Back or Close reveals the Atlas rather than leaving it.
+  useEffect(() => {
+    if (!detailKey || detailDepth(history.state) > 0) return;
+    const withDetail = `${location.pathname}${location.search}${location.hash}`;
+    const atlas = { ...query, extra: { ...query.extra } };
+    delete atlas.extra.detail;
+    history.replaceState(withDetailDepth(history.state, 0), '', `${location.pathname}${serializeAtlasQuery(atlas)}${location.hash}`);
+    history.pushState(withDetailDepth(history.state, 1), '', withDetail);
+  }, []);
+
+  // Filters and the modal push a history entry; typing search and moving the map replace it.
   useEffect(() => {
     const next = `${location.pathname}${serializeAtlasQuery(query)}${location.hash}`;
     if (next === `${location.pathname}${location.search}${location.hash}`) return;
-    if (pushNext.current) history.pushState(null, '', next);
-    else history.replaceState(null, '', next);
+    if (pushNext.current) {
+      // An entry with the modal open is one deeper than the one it leaves (a row, a search pick, or a step inside the modal).
+      const was = parseDetail(new URLSearchParams(location.search).get('detail'));
+      const depth = parseDetail(query.extra.detail) ? (was ? detailDepth(history.state) : 0) + 1 : 0;
+      history.pushState(withDetailDepth(history.state, depth), '', next);
+    } else history.replaceState(history.state, '', next);
     pushNext.current = false;
   }, [query]);
 
   const update = (next: AtlasQuery, push = true) => {
+    // A modal opened by something other than a link (a search pick) returns focus to what had it.
+    if (!detailKey && parseDetail(next.extra.detail) && !opener.current) opener.current = document.activeElement as HTMLElement | null;
     pushNext.current = push;
     setQuery(next);
+  };
+
+  /** Open an entry in the modal, or step to it inside an open one; each is a history entry one deeper. */
+  const openDetail = (key: string, from?: HTMLElement) => {
+    if (key === detailKey) return;
+    if (!detailKey) opener.current = from ?? null;
+    update({ ...query, extra: { ...query.extra, detail: key } });
+  };
+
+  /** Close the modal by going back past every entry it pushed, so Close and Back agree. */
+  const closeDetail = () => {
+    if (!detailKey || closing.current) return;
+    const depth = detailDepth(history.state);
+    if (depth > 0) {
+      closing.current = true;
+      history.go(-depth);
+      return;
+    }
+    const extra = { ...query.extra };
+    delete extra.detail;
+    update({ ...query, extra }, false);
+  };
+
+  /** A plain click on a `data-detail` link opens the modal; a modified or middle click follows the link. */
+  const onDetailClick = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = (e.target as Element | null)?.closest?.('a[data-detail]') as HTMLAnchorElement | null;
+    const key = parseDetail(link?.dataset.detail);
+    if (!link || !key) return;
+    e.preventDefault();
+    openDetail(key, link);
+  };
+
+  /** Focus after the modal closes: what opened it, else the map (a popover's link goes with its popover). */
+  const returnFocus = () => {
+    const el = opener.current;
+    opener.current = null;
+    if (el?.isConnected) return el;
+    return document.querySelector<HTMLElement>('.atlas-map .maplibregl-canvas');
   };
 
   const searcher = useMemo(() => (index ? buildAtlasSearch(index) : undefined), [index]);
@@ -310,6 +382,7 @@ export default function Atlas() {
       data-list={listTab}
       data-split={split}
       data-filters={filtersCollapsed ? 'collapsed' : 'open'}
+      onClick={onDetailClick}
     >
       <p class="visually-hidden" aria-live="polite">
         {summary}
@@ -461,6 +534,11 @@ export default function Atlas() {
           onHover={setHoverSpecies}
         />
       </div>
+      {detailKey && (
+        <DetailModal detailKey={detailKey} record={records.get(detailKey)} loader={loader} onClose={closeDetail} returnFocus={returnFocus}>
+          {(entry) => <DetailSummary entry={entry} records={records} />}
+        </DetailModal>
+      )}
       <nav class="atlas-bottom-bar" aria-label="Atlas screens">
         {(['filters', 'map', 'list'] as const).map((s) => (
           <button key={s} type="button" aria-current={screen === s ? 'page' : undefined} onClick={() => setScreen(s)}>

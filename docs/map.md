@@ -389,7 +389,8 @@ the **Halftone** field, switched on the map's toolbar (D77):
   cell. Any other cell opens `CellPopover`: the hover table and the cell's
   projects by name, each a link to its page with its type, place, size, and
   matched quantity (`projectFacts` in `lib/map-data.ts`, shared with the
-  Pins popover). A4's Project modal will replace the page.
+  Pins popover); the Atlas opens each in its Project modal
+  ([site.md](site.md#detail-modals)).
 
 ### The use choropleth
 

@@ -177,8 +177,8 @@ function boxFeature([w, s, e, n]: Bounds) {
   return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } }] };
 }
 
-/** The concise Atlas popover: name, type, place, size, matched quantity, and *Open details* (the project page until A4's modal). */
-function concisePopup(rec: IndexRecord | undefined, p: { name: string; url: string; place: string; projectType?: string; status?: string; quantity?: number }): HTMLElement {
+/** The concise Atlas popover: name, type, place, size, matched quantity, and *Open details*, which the Atlas opens in its detail modal (`data-detail`); the link is the project page. */
+function concisePopup(rec: IndexRecord | undefined, p: { key?: string; name: string; url: string; place: string; projectType?: string; status?: string; quantity?: number }): HTMLElement {
   const body = document.createElement('div');
   body.className = 'map-popup map-popup-concise';
   const name = Object.assign(document.createElement('p'), { className: 'map-popup-name', textContent: rec?.name ?? p.name });
@@ -186,6 +186,7 @@ function concisePopup(rec: IndexRecord | undefined, p: { name: string; url: stri
   for (const line of projectFacts(rec, p, (id) => vocabLabel('projectType', id))) body.append(Object.assign(document.createElement('p'), { textContent: line }));
   const link = Object.assign(document.createElement('a'), { href: rec?.url ?? p.url, textContent: 'Open details' });
   link.className = 'map-popup-open';
+  if (rec?.key ?? p.key) link.dataset.detail = rec?.key ?? p.key;
   body.append(link);
   return body;
 }

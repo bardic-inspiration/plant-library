@@ -14,45 +14,13 @@ P10, UX Goal 2).
 
 ## Design
 
-### Modal behavior and layout
+The modal shell is built: the dialog and its header, focus, dismissal,
+`detail` URL and history, and the on-demand entry loader
+([docs/site.md](../../docs/site.md#detail-modals), D80). What follows is the
+modals' contents.
 
-Clicking any Project row, Species row, map popover *Open details* trigger, or
-project in a halftone cell's popover opens a **vertically scrollable modal dialog** over the Atlas:
+### Shared presentation
 
-- **Element & accessibility:** uses a native `<dialog>` (or ARIA `role="dialog"`
-  with `aria-modal="true"` and `aria-labelledby`), trapping keyboard focus
-  while open, closing on `Escape`, backdrop click, or the top-right *Close*
-  button, and returning focus to the exact row or map control that opened it.
-- **Dimensions & scroll:**
-  - Desktop (`>= 64rem`): centered sheet (`max-width: 54rem`, `max-height:
-    calc(100dvh - 4rem)`), crisp white surface, 1px black border, square
-    corners, subtle dimmed backdrop (`--modal-backdrop`), sticky header bar,
-    and an independently scrollable body.
-  - Mobile (`< 64rem`): full-viewport vertically scrollable sheet with sticky
-    top bar (*Close* + *Open in new tab*).
-- **Sticky modal header:**
-  - Entry title (styled botanical name + primary common name for a plant;
-    project name + place/state for a project) and type/form accent indicator.
-  - **`Open in new tab`** link pointing to the standalone URL
-    (`/plant/<id>/` or `/project/<id>/`, `target="_blank" rel="noopener"`).
-  - **`Close`** button (`×`, accessible label, `>= 44px` hit target).
-- **State preservation:** the map canvas, active filters, and both right-hand
-  panels stay mounted underneath; closing the modal leaves camera position,
-  zoom, and panel scroll untouched.
-
-### URL synchronization and on-demand loading
-
-- **URL param (`detail`):** opening a modal sets `detail=plant/<id>` or
-  `detail=project/<id>` in the Atlas URL via `history.pushState` (preserving
-  every other query parameter). Clicking the browser Back button closes the
-  modal without leaving the Atlas; sharing or reloading a URL with `detail`
-  reopens the Atlas with the modal already open (UX Goal 6).
-- **On-demand fetch (P10):** opening a modal fetches the entry's full static
-  JSON (`data/<type>/<id>.json`, already emitted by `build:index`), caching it
-  in memory for the session so reopening is instant. A lightweight skeleton
-  (or instant header from the already-loaded index record) displays while
-  fetching; a failed fetch shows a clear error with a retry button and the
-  standalone page link.
 - **Single presentation source (P3, P7):** modal body sections and standalone
   Astro pages share the same pure data-formatting helpers and UI components
   (`Schedule`, `CompatPanel`, trait groups, image gallery, field notes) so
@@ -150,9 +118,6 @@ as full static HTML pages:
 
 ## Done when
 
-- Modal component has unit/DOM tests covering open/close, Escape and backdrop
-  dismiss, focus trap and focus return, `detail` URL push/pop, in-modal
-  cross-entry navigation, and failed-fetch fallback.
 - Playwright E2E verifies opening Plant and Project modals from both panels
   and map popovers, *Open in new tab* target URLs, contextual Atlas filter
   actions, and zero map/filter/scroll reset on close.

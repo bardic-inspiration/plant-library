@@ -39,6 +39,11 @@
     --atlas-type-dot: 0.625rem;
     --atlas-sort-max: 11rem;
     --z-dropdown: 20;
+    /* The Atlas's detail modal (docs/site.md, Detail modals): its sheet from 64rem, the gap it keeps from the window's edges, and its dimmed backdrop. */
+    --modal-max-width: 54rem;
+    --modal-inset: 4rem;
+    --modal-backdrop: color-mix(in srgb, var(--p-black) 40%, transparent);
+    --modal-skeleton-short: 40%;
     /* Breakpoints (for reference): narrow below 48rem, wide from 64rem. */
     --bp-narrow: 48rem;
     --bp-wide: 64rem;
