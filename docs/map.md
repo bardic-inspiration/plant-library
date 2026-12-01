@@ -243,6 +243,65 @@ A closed ring goes to `onArea`; the page writes it to `area`
 ([site.md](site.md#atlas)) and passes it back as `area`, drawn with
 `ringFeature` on the `bbox` layers.
 
+### Halftone engine
+
+`lib/halftone.ts` (pure, client-safe, no dependencies) turns the active
+query's projects into a halftone dot density field (D76); the mode switch,
+style layer, legend, and drill-down that draw it are not built yet
+(`spec/v1.0.0/map-graphics.md`). `binHalftone(projects, options)` takes
+each project's key, location, project type, and matching plants (key,
+quantity, form), and a zoom, encoding, and color mode:
+
+- **Grid.** Projects bin into a pointy-top axial hexagonal grid in Web
+  Mercator meters, by their projected coordinates alone, so the field
+  never shifts while panning. The pitch (center to neighboring center) is
+  22 px at the start of each tier; tiers are half a zoom level apart
+  (`tierZoom`, 0 to 10), so the geographic pitch halves per zoom level
+  (about 40 km on the ground at zoom 5 and 1.25 km at zoom 10, at 42°N)
+  and the on-screen pitch stays between 22 and 31 px. The field re-bins
+  only when the zoom crosses a tier.
+- **Encoding.** `projects` counts a cell's distinct projects; `quantity`
+  sums their matching plant quantities. A dot's radius is
+  `r_min + (r_max − r_min) × √(v / v_max)`, so area tracks the value.
+  `v_max` is the largest cell, except under `quantity` when the largest is
+  more than twice the 98th percentile (nearest rank): then `v_max` is that
+  percentile, larger cells draw at `r_max`, and the legend is marked
+  `capped`.
+- **Color.** `projectType` and `form` take each category's accent token
+  from the inks the caller reads from `content.css`; `species` gives up to
+  six selected species, in sorted key order, the accents blue, vermillion,
+  green, purple, ochre, and magenta; `mono` draws every dot in
+  `--map-halftone-neutral`. Anything without an ink (a species beyond the
+  six or not selected, a plant with no form, an unknown type, a project
+  with no plants under `form` or `species`) is the neutral `_other`
+  category. Colors stay token names; `resolveInk` turns them into literals
+  for the style.
+- **Dots and rosettes.** A cell with one category draws one dot at its
+  center, from `--map-halftone-radius-min` to `-max`. With 2–6 categories
+  it draws a rosette: a pair, triangle, diamond, or pentagon ring, or a
+  center and a ring of five, starting at the top (a pair at the left) and
+  running clockwise in vocabulary order; in a six the largest category
+  takes the center. Each slot has a fixed position and a largest size
+  (4.25, 3.89, 3.39, 2.95, and 2.58 px for two to six dots, under
+  `--map-halftone-rosette-max`) at which stroked neighbors just touch.
+  Each sub-dot is sized on the cell scale up to its slot, with a 0.75 px
+  knockout stroke. More than six categories keep the five largest and fold
+  the rest into one `_other` dot. Everything a cell draws fits within half
+  the pitch less 1 px, so no two dots overlap, in a cell or across cells,
+  at any zoom of a tier.
+- **Output.** A GeoJSON `FeatureCollection` of points with `cell`,
+  `category`, `ink`, `color`, `radius`, `stroke`, and `value`, for one
+  MapLibre `circle` layer; the cells (center, sorted project keys,
+  quantity, value, and the categories drawn) for hover and drill-down;
+  and the legend: `v_max`, `capped`, integer min / mid (a quarter of
+  `v_max`) / max samples with their radii, the categories present with
+  their totals, and the number of located projects.
+
+`defaultEncode` and `defaultColor` give the spec's defaults: `quantity`
+under plant filters, else `projects`; `species` for 2–6 species chips,
+`form` under plant filters, else `projectType`. For 500 projects across the
+three states, binning and GeoJSON take well under 50 ms.
+
 ### The use choropleth
 
 `plant-use` is a `choropleth` overlay: it has no data file, and its layers
@@ -271,7 +330,7 @@ detail pages' and the workspace's) leave it out of the layer list (D67).
 
 ## Where the rules live
 
-`lib/map-style.ts` (the style, client-safe), `lib/draw-area.ts` (drawing
+`lib/map-style.ts` (the style, client-safe), `lib/halftone.ts` (the halftone field, tested in `tests/halftone.test.ts`: binning, tiers, both encodings and the cap, color assignment, rosette layouts, no overlapping dots for 500 generated projects at zooms 4–10, and the benchmark), `lib/draw-area.ts` (drawing
 an area, tested in `tests/draw-area.test.ts`), `lib/map-data.ts` (what the
 map view draws and what is in view, tested in `tests/map-view.test.ts`), `lib/map-style-load.ts` (reads
 the tokens), `config/overlays.json`, `lib/overlays.ts` and

@@ -88,23 +88,13 @@ gradients, zero muddy alpha overlap.
     ink when color coding is set to *Single ink* or a single uncategorized
     metric.
 
-#### Hexagonal screen and zoom adaptation
+#### Hexagonal screen and size scaling
 
-`lib/halftone.ts` (pure TypeScript, client-safe, zero external dependencies)
-bins the active query's projects into a pointy-top **axial hexagonal grid** in
-Web Mercator meters:
-
-- **Zoom-tiered pitch:** cell pitch snaps cleanly across discrete zoom tiers
-  (each step halving the geographic cell spacing as the user zooms in by ~1
-  zoom level, e.g. ~45 km at zoom 5 statewide → ~22 km at zoom 6 → ~11 km at
-  zoom 7 → ~5.5 km at zoom 8 → ~2.7 km at zoom 9 → ~1.4 km at zoom 10+) so
-  the on-screen dot spacing stays consistently around **16–24 px**—preserving
-  the unmistakable halftone screen cadence from a three-state overview down to
-  a single metro corridor.
-- **Deterministic placement:** hex cell centers are derived strictly from
-  projected coordinates (never screen pixel offsets), so dots never shimmer or
-  jump during panning; they re-bin cleanly only when crossing a zoom tier
-  threshold.
+The hexagonal grid, its zoom tiers, both encodings' value scale, color
+assignment, and the rosette layouts are built in `lib/halftone.ts`
+([docs/map.md](../../docs/map.md#halftone-engine), D76). What remains is
+drawing them: the controls and URL parameters below, the tokens, the layer,
+the legend, and cell interaction.
 
 #### Size encoding: Projects vs. Quantity
 
@@ -136,22 +126,17 @@ When a hex cell holds projects or plants spanning multiple color categories
 (for example, Seattle projects planting trees, shrubs, and grasses in the same
 cell):
 
-- **Single category in cell:** draws one centered dot at the hex center, sized
-  from `--map-halftone-radius-min` to `--map-halftone-radius-max`.
-- **2–6 categories in cell:** arranges one dot per category present (ordered
-  deterministically by category rank, largest near center or clockwise by
-  vocabulary order so layout never jitters) in a tight **halftone rosette**
-  inside the cell (pair, equilateral triangle, diamond, pentagon, or
-  center+ring). Each sub-dot is sized by its category's share/value up to
-  `--map-halftone-rosette-max` with a crisp white knockout stroke
-  (`--map-halftone-stroke`).
+- **Layout:** one centered dot for a single category, a rosette of one
+  stroked sub-dot per category for 2–6 (built,
+  [docs/map.md](../../docs/map.md#halftone-engine)); the
+  `--map-halftone-*` tokens below set its sizes and stroke.
 - **Why rosettes instead of stacked circles or alpha blending:** every ink hue
   stays at full contrast (`>= 3:1`), minority categories remain visible
   alongside dominant ones (so a metro area's grasses aren't buried behind its
   trees), and overlapping ranges look like a genuine multi-ink print!
-- **Rendering:** emitted as a plain GeoJSON `FeatureCollection` of points with
-  `radius` and `color` properties to a single native MapLibre `circle` layer—no
-  custom WebGL shaders, no sprite sheet, no new dependencies.
+- **Rendering:** the engine's `FeatureCollection` draws in a single native
+  MapLibre `circle` layer—no custom WebGL shaders, no sprite sheet, no new
+  dependencies.
 
 #### Native range pairing
 
@@ -198,9 +183,6 @@ is retired from `config/overlays.json` in v1.0.0:
 
 ### Scale and performance
 
-- `binHalftone(projects, options)` runs synchronously in memory; for 500
-  projects across WA/OR/CA, hex binning and GeoJSON generation must complete
-  in **< 50 ms** on a standard laptop CPU (tested in Vitest).
 - Re-binning runs on filter changes, encoding/color toggles, and zoom-tier
   crossings only—never on every animation frame during pan or smooth zoom.
 
@@ -229,11 +211,6 @@ is retired from `config/overlays.json` in v1.0.0:
 
 ## Done when
 
-- `lib/halftone.ts` has unit tests covering hex coordinate binning, zoom-tier
-  pitch selection, project-count vs. quantity aggregation, square-root radius
-  scaling, single-dot vs. 2–6-category rosette layout (verifying no sub-dot
-  overlap within a cell), deterministic color assignment, and a 500-project
-  performance benchmark (< 50 ms).
 - `tests/map.test.ts` verifies every color in the Pins and Halftone styles
   comes from CSS tokens (sentinel token test, D44), every halftone ink holds
   `>= 3:1` contrast against `--map-land`, and 500 generated projects cluster
@@ -246,8 +223,8 @@ is retired from `config/overlays.json` in v1.0.0:
 
 ## Open questions
 
-None. (Exact screen-space pitch tuning and rosette spacing will be refined
-visually during the A3 pilot with `npm run snapshots`.)
+None. (Pitch and rosette spacing were set in the A3 pilot, D76; they can be
+retuned visually with `npm run snapshots` when the layer is drawn.)
 
 ## Out of scope
 
