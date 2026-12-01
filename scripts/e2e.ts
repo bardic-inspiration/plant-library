@@ -20,6 +20,10 @@
  * with the keyboard, each ending on the URL, chips, and counts `queryAtlas`
  * gives; the drawn corners must land where they were clicked, and a reload
  * must draw the same area and results.
+ *
+ * The Halftone field (spec/v1.0.0 A3): the legend's sample-size line counts
+ * the located projects `queryAtlas` gives, and clicking a cell opens its
+ * popover listing every project in the cell, each linking its page.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,6 +33,7 @@ import { serve } from '../lib/serve';
 import { parseAtlasQuery, queryAtlas } from '../lib/atlas-query';
 import { parseArea, type LonLat } from '../lib/spatial';
 import type { LibraryIndex } from '../lib/types';
+import { openCell } from './atlas-cells';
 
 const MAX_INTERACTIONS = 3;
 const config = loadConfig();
@@ -332,6 +337,31 @@ async function frameArea(page: Page, base: string, mobile: boolean) {
   check(new URL(page.url()).searchParams.get('area') === value, 'frame to area: panning afterward leaves the area unchanged');
 }
 
+async function halftoneCell(page: Page, base: string) {
+  const search = '?map=halftone&plant.form=shrub&center=-122.4,45.6&zoom=5.5';
+  await page.goto(`${base}${search}`, { waitUntil: 'networkidle' });
+  await mapReady(page);
+  await page.waitForTimeout(500);
+  const want = expected(search);
+  const legend = page.locator('.halftone-legend');
+  if (!(await legend.evaluate((d) => (d as HTMLDetailsElement).open))) await legend.locator('summary').click();
+  check(((await legend.textContent()) ?? '').includes(`Based on ${want.drawn} matching projects entered`), `halftone: the legend counts ${want.drawn} matching projects`);
+  const target = await openCell(page, index).catch(() => undefined);
+  check(target !== undefined, 'halftone: hovering a cell shows its table, and clicking it opens its popover');
+  if (!target) return;
+  const popover = page.locator('.halftone-cell-popover');
+  const links = popover.getByRole('list', { name: 'Projects in this cell' }).getByRole('link');
+  const names = (await links.allTextContents()).sort();
+  const records = new Map(index.records.map((r) => [r.key, r]));
+  const wantNames = target.cell.projects.map((k) => records.get(k)?.name ?? k).sort();
+  check(JSON.stringify(names) === JSON.stringify(wantNames), `halftone: the popover lists the cell's ${wantNames.length} projects (${names.join(', ')})`);
+  check(((await popover.locator('caption').textContent()) ?? '') === `${wantNames.length} projects`, 'halftone: the popover heads its table with the project count');
+  const first = records.get(target.cell.projects.slice().sort((a, b) => (records.get(a)?.name ?? a).localeCompare(records.get(b)?.name ?? b))[0])!;
+  await links.first().click();
+  await page.waitForURL((u) => u.pathname === new URL(first.url, base).pathname, { timeout: 5000 }).catch(() => {});
+  check(new URL(page.url()).pathname === new URL(first.url, base).pathname, `halftone: a project in the popover opens it (${first.name})`);
+}
+
 const { server, url } = await serve(dist, config.site.base, 4502);
 const browser = await chromium.launch();
 try {
@@ -344,7 +374,7 @@ try {
       await walk(page, url, task, vp.mobile);
       await context.close();
     }
-    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea]) {
+    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell]) {
       const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await context.newPage();
       page.on('pageerror', (e) => check(false, `page error: ${e.message}`));

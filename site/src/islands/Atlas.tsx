@@ -15,7 +15,7 @@
  * `encode`, `color` in the URL), re-binned only when the results, the
  * halftone options, or the zoom tier change (lib/halftone.ts).
  */
-import type { ComponentType } from 'preact';
+import { render, type ComponentType, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   atlasFacetCounts,
@@ -30,8 +30,8 @@ import { parseArea, serializeArea, type Ring } from '../../../lib/spatial';
 import type { OverlayMeta } from '../../../lib/overlays';
 import { atlasActiveChips, buildAtlasSearch, clearAllAtlasFilters, searchAtlasHits } from '../../../lib/atlas-search';
 import { mapPosition, withMapPosition } from '../../../lib/filter';
-import { atlasHalftoneProjects, atlasMapResults, projectFeatures } from '../../../lib/map-data';
-import { binHalftone, halftoneView, tierZoom, withHalftoneView, type HalftoneColor, type HalftoneEncode, type HalftoneView } from '../../../lib/halftone';
+import { atlasHalftoneProjects, atlasMapResults, projectFacts, projectFeatures } from '../../../lib/map-data';
+import { binHalftone, cellDrillDown, cellLookup, halftoneView, OTHER, tierZoom, withHalftoneView, type HalftoneColor, type HalftoneEncode, type HalftoneView } from '../../../lib/halftone';
 import { HALFTONE_KEY, type HalftoneMeta } from '../../../lib/map-style';
 import { url } from '../../../lib/site';
 import type { LibraryIndex } from '../../../lib/types';
@@ -39,7 +39,9 @@ import { AtlasFilterRail } from '../components/ui/AtlasFilterRail';
 import { AtlasDrawnArea } from '../components/ui/AtlasDrawnArea';
 import { ProjectsPanel, SpeciesPanel, type PanelSplit } from '../components/ui/AtlasResults';
 import { Icon } from '../components/ui/Icon';
-import type { MapViewProps } from './MapView';
+import { CellPopover, CellTip, HalftoneLegend, type CategoryLabel } from '../components/ui/HalftoneLegend';
+import { label as vocabLabel } from '../lib/vocab';
+import type { HalftoneCells, MapViewProps } from './MapView';
 import './atlas.css';
 
 type Screen = 'filters' | 'map' | 'list';
@@ -128,6 +130,15 @@ function MapModeControls({ view, speciesCount, onChange }: { view: HalftoneView;
   );
 }
 
+/** A component rendered into a detached element, for a map popup. */
+function element(node: VNode): HTMLElement {
+  const el = document.createElement('div');
+  render(node, el);
+  return el;
+}
+
+const typeLabel = (id: string) => vocabLabel('projectType', id);
+
 function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 }
@@ -208,6 +219,40 @@ export default function Atlas() {
     });
     // speciesKey stands for query.species.
   }, [halftoneProjects, halftoneMeta, view.mode, view.encode, view.color, tier, speciesKey]);
+  const records = useMemo(() => new Map((index?.records ?? []).map((r) => [r.key, r])), [index]);
+  // A halftone category's label: a form or project type from the vocabulary, a species by its common name, or Other.
+  const categoryLabel = useMemo<CategoryLabel>(() => {
+    return (id) => {
+      if (id === OTHER) return 'Other';
+      if (view.color === 'form') return vocabLabel('form', id);
+      if (view.color === 'projectType') return typeLabel(id);
+      const r = records.get(id);
+      return (typeof r?.card.commonName === 'string' && r.card.commonName) || r?.name || id;
+    };
+  }, [view.color, records]);
+  const cells = useMemo<HalftoneCells | undefined>(() => {
+    if (!halftone || !result) return undefined;
+    const lookup = cellLookup(halftone);
+    const byId = new Map(halftone.cells.map((c) => [c.id, c]));
+    const matched = new Map(result.plantFilterActive ? result.projects.map((p) => [p.record.key, p.matchedQuantity]) : []);
+    const locate = (key: string) => records.get(key)?.card.location as [number, number] | undefined;
+    return {
+      at: (lon, lat) => lookup(lon, lat)?.id,
+      tip: (id) => element(<CellTip cell={byId.get(id)!} label={categoryLabel} />),
+      click: (id) => {
+        const cell = byId.get(id)!;
+        const next = cellDrillDown(cell, locate, halftone.legend.tierZoom);
+        if (next.action === 'zoom') return next;
+        const projects = cell.projects
+          .map((key) => {
+            const r = records.get(key);
+            return { key, name: r?.name ?? key, url: r?.url ?? '', facts: projectFacts(r, { quantity: matched.get(key) }, typeLabel).join(' · ') };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return element(<CellPopover cell={cell} label={categoryLabel} projects={projects} />);
+      },
+    };
+  }, [halftone, result, records, categoryLabel]);
   // With exactly one species in the Species panel under a plant filter, its native states tint the map under the marks (D48).
   const native = result?.plantFilterActive && result.species.length === 1 ? ((result.species[0].record.facets['plant.nativeTo'] as string[] | undefined) ?? []) : undefined;
   const nativeKey = native?.join(',');
@@ -350,6 +395,8 @@ export default function Atlas() {
             drawRequest={drawRequest}
             mode={view.mode}
             halftone={halftone?.features}
+            cells={cells}
+            legend={view.mode === 'halftone' && halftone ? <HalftoneLegend legend={halftone.legend} label={categoryLabel} /> : undefined}
             nativeStates={nativeStates}
             tools={
               <MapModeControls

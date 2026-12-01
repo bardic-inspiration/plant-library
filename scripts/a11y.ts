@@ -13,15 +13,18 @@
  * on wide screens with the map's Overlays menu open too. With a drawn area
  * (the sample with a state, the ecoregion overlay, and an area) it is also
  * checked while drawing, with the drawing banner shown. A sample in Halftone
- * mode checks the mode switch and the halftone's Size and Color controls.
+ * mode checks the mode switch and the halftone's Size and Color controls,
+ * the legend (opened), and a cell's hover table and popover.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { loadConfig } from '../lib/config';
 import { serve } from '../lib/serve';
 import { samplePages } from '../lib/pages';
+import type { LibraryIndex } from '../lib/types';
+import { openCell } from './atlas-cells';
 
 const config = loadConfig();
 const dist = join(config.root, 'site', 'dist');
@@ -98,6 +101,18 @@ async function atlasStates(page: Page, width: number, path: string): Promise<num
       await overlays.click();
     }
   }
+  // Halftone: the legend open, then a cell's hover table and its popover listing the projects.
+  const legend = page.locator('.halftone-legend');
+  if (path.includes('map=halftone') && (await legend.count())) {
+    if (!(await legend.evaluate((d) => (d as HTMLDetailsElement).open))) await legend.locator('summary').click();
+    n += await axe(page, `${width}px /${path} [halftone legend open]`);
+    const cell = await openCell(page, index).catch((e: Error) => (console.error(`${width}px /${path}: ${e.message}`), undefined));
+    if (!cell) {
+      console.error(`${width}px /${path}: no halftone cell listing projects opened`);
+      n++;
+    } else n += await axe(page, `${width}px /${path} [halftone cell popover, ${cell.cell.projects.length} projects]`);
+    await page.keyboard.press('Escape');
+  }
   // Drawing an area: the banner with its shape toggle, over the map.
   const draw = page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Draw area' });
   if (path.includes('area=') && (await draw.count())) {
@@ -109,6 +124,7 @@ async function atlasStates(page: Page, width: number, path: string): Promise<num
   return n;
 }
 
+const index = JSON.parse(readFileSync(join(dist, 'library.json'), 'utf8')) as LibraryIndex;
 const { server, url } = await serve(dist, config.site.base, 4500);
 const browser = await chromium.launch();
 let failures = 0;

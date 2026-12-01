@@ -71,7 +71,7 @@ from `config/site.json`.
 | `links` | Relative Markdown links in the repo, and internal links in the built site |
 | `test` | Vitest |
 | `a11y` | axe on sample pages of the built site, at 1280 and 360 px |
-| `snapshots` | Full-page screenshots of the sample pages into `snapshots/` |
+| `snapshots` | Full-page screenshots of the sample pages at 360×740 and 1280×800 into `snapshots/`, and the Halftone sample with a cell's popover open |
 | `lane`, `pr-summary` | CI helpers ([workflow.md](workflow.md)) |
 | `coverage` | Unsourced plant names and non-commercial dependencies ([sources.md](sources.md#coverage)) |
 | `attribution` | Regenerates `ATTRIBUTION.md`; `-- --check` fails when stale |

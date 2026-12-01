@@ -93,7 +93,9 @@ into the map's GeoJSON: every project, or, in the map view, the projects
 root of quantity over the largest drawn, D47). Points cluster up to zoom 11
 with a 48 px radius (`CLUSTER` in `lib/map-style.ts`). Clicking a cluster
 zooms to where it splits; clicking a project opens a popup with its card,
-and the matching plants' quantity when it has one.
+and the matching plants' quantity when it has one; the Atlas's concise
+popover gives the type and place, size, and matched quantity
+(`projectFacts`).
 
 `MapView` takes the page's index, the features to draw (redrawn when they
 change), native states, an opening position, and an `onMove` callback with
@@ -358,6 +360,37 @@ the **Halftone** field, switched on the map's toolbar (D77):
   (`nativeStates`) under the water and every mark, in either mode, so
   dots outside the tint show out-of-range planting.
 
+### Halftone legend and cells
+
+- **Legend.** `HalftoneLegend` (`site/src/components/ui/HalftoneLegend.tsx`)
+  is a white box with a rule in the map's bottom corner, a `<details>`
+  open on wide screens and closed on phones so it doesn't cover the map.
+  It shows the graduated scale (the engine's min / mid / max samples as
+  black dots at their radii, labelled with exact integers, the largest
+  with its unit: `1`, `4`, `12 projects` or `25`, `250`, `1,400 plants`;
+  `legendSampleLabels`), the color key (only the categories in the field,
+  each a swatch and a text label; Single ink reads *All matching
+  projects*), the sample-size line *Based on N matching projects entered*
+  (`legendSampleLine`, D65, D67), and, when the quantity scale is capped,
+  *Cells above N plants draw at the largest size* (`legendCapNote`).
+- **The cell under the pointer.** `cellLookup` finds the binned cell from a
+  point with the field's own pitch, so the whole hexagon is the target, not
+  only its dots. `MapView` takes the page's `cells` handle (`at`, `tip`,
+  `click`, by cell id) and its `legend`; a halftone cell also blocks
+  region picking under it.
+- **Hover table.** `CellTip` follows the pointer (and never takes it): the
+  cell's projects, then a row per category, swatch and label, with plant
+  quantities when the cell lists any and project counts otherwise
+  (`cellBreakdown`; `cellSummary` gives the same as one line, *6 projects ·
+  420 Tree · 310 Shrub · 180 Grass or grasslike*).
+- **Click drill-down** (`cellDrillDown`, D78). Below tier 8
+  (`CELL_ZOOM_BELOW`), a cell holding more than six projects
+  (`CELL_LIST_MAX`) at more than one location zooms in one tier on the
+  cell. Any other cell opens `CellPopover`: the hover table and the cell's
+  projects by name, each a link to its page with its type, place, size, and
+  matched quantity (`projectFacts` in `lib/map-data.ts`, shared with the
+  Pins popover). A4's Project modal will replace the page.
+
 ### The use choropleth
 
 No registered overlay is a choropleth since the v1 *Plant use* overlay
@@ -389,7 +422,7 @@ detail pages' and the workspace's) leave it out of the layer list (D67).
 
 ## Where the rules live
 
-`lib/map-style.ts` (the style, client-safe), `lib/halftone.ts` (the halftone field, tested in `tests/halftone.test.ts`: binning, tiers, both encodings and the cap, color assignment, rosette layouts, no overlapping dots for 500 generated projects at zooms 4–10, and the benchmark; and the Atlas's display parameters, tested with what the engine reads from a query and the spec's cases in `tests/atlas-halftone.test.ts`), `lib/draw-area.ts` (drawing
+`lib/map-style.ts` (the style, client-safe), `lib/halftone.ts` (the halftone field, tested in `tests/halftone.test.ts`: binning, tiers, both encodings and the cap, color assignment, rosette layouts, no overlapping dots for 500 generated projects at zooms 4–10, and the benchmark; and the Atlas's display parameters, tested with what the engine reads from a query and the spec's cases in `tests/atlas-halftone.test.ts`; the legend's labels, cell breakdown, lookup, drill-down, and the 3-project cell's popover in `tests/halftone-cells.test.ts`), `site/src/components/ui/HalftoneLegend.tsx` (the legend and cell readouts), `scripts/atlas-cells.ts` (where the built-site checks click a cell), `lib/draw-area.ts` (drawing
 an area, tested in `tests/draw-area.test.ts`), `lib/map-data.ts` (what the
 map view draws and what is in view, tested in `tests/map-view.test.ts`), `lib/map-style-load.ts` (reads
 the tokens), `config/overlays.json`, `lib/overlays.ts` and

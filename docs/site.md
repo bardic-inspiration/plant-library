@@ -126,7 +126,8 @@ no footer and no page scroll (`app` on `Base.astro`).
   Hovering or focusing a project row rings its project; a species row rings
   every passing project that lists it (`projectsListing`); a pointer on a
   project mark highlights its row. A project mark opens a concise popover
-  (name, type, place, *Open details*). The layer list and legends float
+  (name, type and place, size, matched quantity under a plant filter, and
+  *Open details*, which opens the project's page). The layer list and legends float
   over the map behind an *Overlays* button, on a toolbar with the *Map
   display* switch, *Draw area* (and *Clear drawn area* while there is
   one); the panel opens below the toolbar however many rows it wraps to.
@@ -137,7 +138,10 @@ no footer and no page scroll (`app` on `Base.astro`).
   filter, Selected species with 2–6 species chosen, else Projects and
   Project type ([map.md](map.md#halftone-mode)). With a plant filter and
   exactly one species in the Species panel, its native states are tinted
-  under the marks in either mode.
+  under the marks in either mode. In Halftone the legend sits in the
+  map's bottom corner (open on wide screens, closed on phones), a cell's
+  table follows the pointer, and a click on a cell lists its projects or
+  zooms in a tier ([map.md](map.md#halftone-legend-and-cells)).
 - **Spatial scope is explicit:** panning and zooming write `center` and
   `zoom` to the URL and change nothing else; only a filter changes the
   results.

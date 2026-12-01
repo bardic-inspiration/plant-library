@@ -42,6 +42,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { render, type ComponentChildren } from 'preact';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { HalftoneResult, MapMode } from '../../../lib/halftone';
+import { projectFacts } from '../../../lib/map-data';
 import { BOUNDS_KEY, BOX_LAYERS, BOX_SOURCE, DETAIL_ZOOM, DRAFT_SOURCE, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
 import { highlightFeatures, paletteFeatures, projectFeatures, type Bounds } from '../../../lib/map-data';
 import { pickedRegions, type MapPosition } from '../../../lib/filter';
@@ -150,6 +151,17 @@ export interface MapViewProps {
   halftone?: HalftoneResult['features'];
   /** The page's own controls, first on the map's toolbar (the Atlas's display mode switch). */
   tools?: ComponentChildren;
+  /** Halftone cells (Halftone mode): the cell under a point, its hover table, and what a click on it does (zoom in, or a popover). */
+  cells?: HalftoneCells;
+  /** Shown over the map's bottom corner (the Halftone legend). */
+  legend?: ComponentChildren;
+}
+
+/** The page's handle on the halftone cells, by cell id (lib/halftone.ts `cellLookup`, `cellDrillDown`). */
+export interface HalftoneCells {
+  at(lon: number, lat: number): string | undefined;
+  tip(id: string): HTMLElement;
+  click(id: string): HTMLElement | { zoom: number; center: [number, number] };
 }
 
 const DRAW_HELP = 'Click to place corners · Double-click or press Enter to finish · Backspace undoes · Esc cancels';
@@ -165,17 +177,16 @@ function boxFeature([w, s, e, n]: Bounds) {
   return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } }] };
 }
 
-/** The concise Atlas popover: name, type, place, and *Open details* (the project page until A4's modal). */
-function concisePopup(rec: IndexRecord | undefined, p: { name: string; url: string; place: string; projectType?: string; status?: string }): HTMLElement {
+/** The concise Atlas popover: name, type, place, size, matched quantity, and *Open details* (the project page until A4's modal). */
+function concisePopup(rec: IndexRecord | undefined, p: { name: string; url: string; place: string; projectType?: string; status?: string; quantity?: number }): HTMLElement {
   const body = document.createElement('div');
   body.className = 'map-popup map-popup-concise';
   const name = Object.assign(document.createElement('p'), { className: 'map-popup-name', textContent: rec?.name ?? p.name });
-  const type = p.projectType ? vocabLabel('projectType', p.projectType) : '';
-  const facts = [type && `${type}${p.status === 'proposed' ? ' (proposed)' : ''}`, p.place].filter(Boolean).join(' · ');
-  const meta = Object.assign(document.createElement('p'), { textContent: facts });
+  body.append(name);
+  for (const line of projectFacts(rec, p, (id) => vocabLabel('projectType', id))) body.append(Object.assign(document.createElement('p'), { textContent: line }));
   const link = Object.assign(document.createElement('a'), { href: rec?.url ?? p.url, textContent: 'Open details' });
   link.className = 'map-popup-open';
-  body.append(name, meta, link);
+  body.append(link);
   return body;
 }
 
@@ -196,7 +207,7 @@ function popupContent(rec: IndexRecord | undefined, p: { name: string; url: stri
   return body;
 }
 
-export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools }: MapViewProps) {
+export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools, cells, legend }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | undefined>(undefined);
   const added = useRef(new Map<string, Promise<void>>());
@@ -222,8 +233,9 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
   const hovered = useRef(onHover);
   hovered.current = onHover;
   // The click handler is set once, so it reads the current overlays and callbacks through a ref.
-  const live = useRef({ registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: false });
-  live.current = { registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: drawMode !== undefined };
+  const live = useRef({ registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: false, mode, cells });
+  live.current = { registry, on, onPick, regionLabel, onLocate, canPick, pickNoun, drawing: drawMode !== undefined, mode, cells };
+  const cellTip = useRef<{ remove(): void } | undefined>(undefined);
 
   useEffect(() => {
     const el = box.current;
@@ -301,6 +313,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           if (busy || (!pick && !locate)) return;
           const projectLayers = [PROJECT_LAYERS[0], PROJECT_LAYERS[2], PALETTE_LAYERS[0]].filter((l) => m.getLayer(l));
           if (projectLayers.length && m.queryRenderedFeatures(e.point, { layers: projectLayers }).length) return;
+          if (live.current.mode === 'halftone' && live.current.cells?.at(e.lngLat.lng, e.lngLat.lat)) return;
           // A click that isn't on a mark sets a location, when the map takes one.
           if (locate) return locate(e.lngLat.lng, e.lngLat.lat);
           if (!pick) return;
@@ -351,6 +364,38 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
           m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
         }
+        // A halftone cell: its table follows the pointer; a click zooms in a tier or lists its projects.
+        const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', offset: 16, className: 'map-cell-tip' });
+        cellTip.current = tip;
+        let tipCell: string | undefined;
+        const hideTip = () => {
+          if (tipCell !== undefined) m.getCanvas().style.cursor = '';
+          tipCell = undefined;
+          tip.remove();
+        };
+        m.on('mousemove', (e) => {
+          const { mode: shown, cells: c, drawing: busy } = live.current;
+          const id = shown === 'halftone' && !busy ? c?.at(e.lngLat.lng, e.lngLat.lat) : undefined;
+          if (!id || !c) return hideTip();
+          if (id !== tipCell) {
+            tipCell = id;
+            m.getCanvas().style.cursor = 'pointer';
+            tip.setDOMContent(c.tip(id));
+          }
+          tip.setLngLat(e.lngLat);
+          if (!tip.isOpen()) tip.addTo(m);
+        });
+        m.getCanvas().addEventListener('mouseleave', hideTip);
+        m.on('click', (e) => {
+          const { mode: shown, cells: c, drawing: busy } = live.current;
+          if (shown !== 'halftone' || busy || !c) return;
+          const id = c.at(e.lngLat.lng, e.lngLat.lat);
+          if (!id) return;
+          hideTip();
+          const next = c.click(id);
+          if (next instanceof HTMLElement) new maplibregl.Popup({ closeButton: true, maxWidth: 'none', className: 'map-cell-popover' }).setLngLat(e.lngLat).setDOMContent(next).addTo(m);
+          else m.easeTo({ center: next.center, zoom: next.zoom });
+        });
         m.on('mousemove', PROJECT_LAYERS[2], (e) => hovered.current?.(String(e.features?.[0]?.properties?.key ?? '') || undefined));
         m.on('mouseleave', PROJECT_LAYERS[2], () => hovered.current?.(undefined));
       } catch (e) {
@@ -464,6 +509,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     const dots = mode === 'halftone';
     for (const l of PROJECT_LAYERS) if (m.getLayer(l)) m.setLayoutProperty(l, 'visibility', dots ? 'none' : 'visible');
     for (const l of HALFTONE_LAYERS) if (m.getLayer(l)) m.setLayoutProperty(l, 'visibility', dots ? 'visible' : 'none');
+    if (!dots) cellTip.current?.remove();
   }, [status, mode]);
 
   // Redraw the halftone field when the page re-bins it.
@@ -843,6 +889,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           )}
         </div>
       )}
+      {legend && status === 'ready' && legend}
       {status === 'unsupported' && <p class="map-note">{unsupportedNote ?? "This browser can't draw the map (it needs WebGL). The list view shows the same entries."}</p>}
       {status === 'error' && <p class="map-note">The map didn't load: {message}</p>}
       {fill ? (

@@ -16,8 +16,8 @@ P10, UX Goal 2).
 
 ### Modal behavior and layout
 
-Clicking any Project row, Species row, or map popover *Open details* trigger
-opens a **vertically scrollable modal dialog** over the Atlas:
+Clicking any Project row, Species row, map popover *Open details* trigger, or
+project in a halftone cell's popover opens a **vertically scrollable modal dialog** over the Atlas:
 
 - **Element & accessibility:** uses a native `<dialog>` (or ARIA `role="dialog"`
   with `aria-modal="true"` and `aria-labelledby`), trapping keyboard focus

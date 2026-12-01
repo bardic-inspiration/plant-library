@@ -490,3 +490,96 @@ export function binHalftone(projects: readonly HalftoneProject[], options: Halft
     legend: { encode: options.encode, color: options.color, vmax, capped, samples, categories, projects: located, tierZoom: tz, pitchMeters: pitch },
   };
 }
+
+/* Legend and cell interaction (`docs/map.md#halftone-legend-and-cells`). */
+
+/** A cell lists its projects in a popover up to this many; past it, at a low zoom, a click zooms in a tier (D78). */
+export const CELL_LIST_MAX = 6;
+/** Tiers below this are the "low zoom" at which a crowded cell zooms in rather than listing (a cell is ≈5 km across at 8). */
+export const CELL_ZOOM_BELOW = 8;
+
+/** The unit a value counts: `projects` or `plants`, singular for 1. */
+export function valueUnit(encode: HalftoneEncode, n: number): string {
+  if (encode === 'projects') return n === 1 ? 'project' : 'projects';
+  return n === 1 ? 'plant' : 'plants';
+}
+
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+
+/** The graduated scale's labels: exact integers, the largest with its unit (`1`, `4`, `12 projects`). */
+export function legendSampleLabels(legend: Pick<HalftoneLegend, 'samples' | 'encode'>): string[] {
+  return legend.samples.map((s, i) => (i === legend.samples.length - 1 ? `${fmt(s.value)} ${valueUnit(legend.encode, s.value)}` : fmt(s.value)));
+}
+
+/** The sample-size line (D65, D67): *Based on N matching projects entered*. */
+export function legendSampleLine(legend: Pick<HalftoneLegend, 'projects'>): string {
+  return `Based on ${fmt(legend.projects)} matching ${legend.projects === 1 ? 'project' : 'projects'} entered`;
+}
+
+/** The outlier note, when the quantity scale is capped at its 98th percentile; otherwise none. */
+export function legendCapNote(legend: Pick<HalftoneLegend, 'capped' | 'vmax' | 'encode'>): string | undefined {
+  if (!legend.capped) return undefined;
+  return `Cells above ${fmt(legend.vmax)} ${valueUnit(legend.encode, legend.vmax)} draw at the largest size.`;
+}
+
+/** A cell's breakdown by color category: plant quantities when the cell lists any, else project counts. */
+export interface CellBreakdown {
+  projects: number;
+  /** What each row counts. */
+  unit: 'plants' | 'projects';
+  rows: { id: string; ink: string; value: number }[];
+}
+
+export function cellBreakdown(cell: HalftoneCell): CellBreakdown {
+  const unit = cell.quantity > 0 ? 'plants' : 'projects';
+  return {
+    projects: cell.projects.length,
+    unit,
+    // A single-ink row counting projects only repeats the head count.
+    rows: cell.categories.filter((c) => unit === 'plants' || c.id !== MONO).map((c) => ({ id: c.id, ink: c.ink, value: unit === 'plants' ? c.quantity : c.projects })),
+  };
+}
+
+/** A category's label in a cell's breakdown: the single ink reads as its unit (`1,200 plants`). */
+export function rowLabel(id: string, unit: CellBreakdown['unit'], label: (category: string) => string): string {
+  return id === MONO ? unit : label(id);
+}
+
+/** The breakdown as one line: *6 projects · 420 Tree · 310 Shrub*. */
+export function cellSummary(cell: HalftoneCell, label: (category: string) => string): string {
+  const b = cellBreakdown(cell);
+  const head = `${fmt(b.projects)} ${b.projects === 1 ? 'project' : 'projects'}`;
+  return [head, ...b.rows.map((r) => `${fmt(r.value)} ${rowLabel(r.id, b.unit, label)}`)].join(' · ');
+}
+
+/** A lookup of the binned cell under a point; the whole hexagon is the target, not just its dots. */
+export function cellLookup(result: Pick<HalftoneResult, 'cells' | 'legend'>): (lon: number, lat: number) => HalftoneCell | undefined {
+  const byId = new Map(result.cells.map((c) => [c.id, c]));
+  const pitch = result.legend.pitchMeters;
+  return (lon, lat) => {
+    if (!Number.isFinite(lon) || !Number.isFinite(lat) || !byId.size) return undefined;
+    const [x, y] = project(lon, lat);
+    const [q, r] = hexAt(x, y, pitch);
+    return byId.get(`${q},${r}`);
+  };
+}
+
+export type CellDrillDown = { action: 'list' } | { action: 'zoom'; zoom: number; center: [number, number] };
+
+/**
+ * What a click on a cell does (D78): at a low zoom, a cell holding more than
+ * `CELL_LIST_MAX` projects at more than one location zooms in one tier on
+ * the cell; any other cell opens the popover listing its projects, so a
+ * reader is never left in an aggregate.
+ */
+export function cellDrillDown(cell: HalftoneCell, locate: (key: string) => readonly [number, number] | undefined, tier: number): CellDrillDown {
+  const tz = tierZoom(tier);
+  if (cell.projects.length <= CELL_LIST_MAX || tz >= CELL_ZOOM_BELOW) return { action: 'list' };
+  const places = new Set<string>();
+  for (const k of cell.projects) {
+    const p = locate(k);
+    if (p) places.add(`${p[0]},${p[1]}`);
+  }
+  if (places.size < 2) return { action: 'list' };
+  return { action: 'zoom', zoom: Math.min(TIER_MAX, tz + TIER_STEP), center: cell.center };
+}
