@@ -6,8 +6,8 @@
  *   npm run build:index
  *   npx tsx tests/fixtures/atlas-prototype/generate.ts
  *
- * Generated projects are made up: each sits near a West Coast city, takes its state,
- * county, and ecoregion from geo/, and lists plants drawn by how often the fixture
+ * Generated projects are made up: each sits near a West Coast city, takes its state
+ * and ecoregion from geo/, and lists plants drawn by how often the fixture
  * projects use them in the same state, ecoregion, and project type. The library holds
  * no native ranges, so a short list of familiar Northwest species is weighted toward
  * WA and OR by hand. Nothing here is real project data.
@@ -37,7 +37,6 @@ export interface PrototypeProject {
   place: string;
   state: string;
   eco: string;
-  county: string;
   loc: [number, number];
   acres: number;
   /** Plant id → quantity listed (0 when the list gives none). */
@@ -95,7 +94,7 @@ const fixtures: PrototypeProject[] = index.records
     const q: Record<string, number> = {};
     for (const k of r.facets['project.usesPlant'] ?? []) q[k.split('/')[1]] = 0;
     for (const [k, v] of Object.entries(c.quantities ?? {})) q[k.split('/')[1]] = v;
-    return { id: r.id, name: r.name, type: c.projectType ?? '', status: c.status ?? '', place: c.place ?? '', state: first(r, 'project.state'), eco: first(r, 'project.ecoregion'), county: first(r, 'project.county'), loc: c.location!, acres: c.sizeAcres ?? 0, q };
+    return { id: r.id, name: r.name, type: c.projectType ?? '', status: c.status ?? '', place: c.place ?? '', state: first(r, 'project.state'), eco: first(r, 'project.ecoregion'), loc: c.location!, acres: c.sizeAcres ?? 0, q };
   });
 const used = new Set(fixtures.flatMap((p) => Object.keys(p.q)));
 const plants = Object.fromEntries(
@@ -125,9 +124,9 @@ for (let tries = 0; generated.length < GENERATED && tries < 10000; tries++) {
   const lon = clon + (gauss() * spread) / Math.cos((clat * Math.PI) / 180);
   const lat = clat + gauss() * spread;
   if (featureAt(geo.states, lon, lat)?.id !== st) continue;
-  const county = featureAt(geo.counties, lon, lat);
   const eco = featureAt(geo.ecoregions, lon, lat);
-  if (!county || !eco) continue;
+  // Points off the county layer are offshore or on the boundary; skip them.
+  if (!featureAt(geo.counties, lon, lat) || !eco) continue;
   const type = weighted(types, (t) => TYPE_WEIGHT[t]);
   const weight = (k: string) => {
     let w = (1 + overall('', k)) * (1 + 2 * byState(st, k)) * (1 + byEco(eco.id, k)) * (1 + 0.5 * byType(type, k));
@@ -150,7 +149,6 @@ for (let tries = 0; generated.length < GENERATED && tries < 10000; tries++) {
     place: `${city}, ${st}`,
     state: st,
     eco: eco.id,
-    county: county.id,
     loc: [Math.round(lon * 1e4) / 1e4, Math.round(lat * 1e4) / 1e4],
     acres: Math.round(Math.exp(1.3 + 0.9 * gauss()) * 10) / 10,
     q,
@@ -181,7 +179,6 @@ const data = {
     type: labelsOf('project.projectType'),
     state: labelsOf('project.state'),
     eco: Object.fromEntries(geo.ecoregions.map((f) => [f.id, f.name])),
-    county: Object.fromEntries(geo.counties.map((f) => [f.id, `${f.name} County, ${f.props.state}`])),
   },
 };
 writeFileSync(join(root, 'tests', 'fixtures', 'atlas-prototype', 'data.json'), JSON.stringify(data));

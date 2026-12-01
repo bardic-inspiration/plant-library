@@ -56,8 +56,7 @@ in screen space from the map's current camera:
   theme, so where two layers overlap the mixed color shows both.
 - A previewed layer draws at 75% opacity.
 - The field sits over land, water, roads, and boundaries, and under place
-  labels, the drawn area, and the selection outline, as `halftone-dots`
-  does now.
+  labels, as `halftone-dots` does now.
 
 ## Rendering and camera
 
@@ -95,10 +94,11 @@ on phones, as now):
 
 ## The Projects display
 
-*Density | Projects* (the toolbar's only display switch) toggles to pins:
+*Density | Projects*, the map's only control besides zoom, toggles to
+pins:
 
-- With no layers, v1.0.0's pins: clustered (D79), colored by project type,
-  hollow when proposed, sized by matched quantity under a plant filter.
+- With no layers, v1.0.0's pins in one ink: clustered (D79), hollow when
+  proposed, sized by the measure.
 - With layers, one circle per layer per project, in the layer's ink, sized
   by √weight on the active scale. Where several layers share a project,
   their circles sit around its location a few pixels apart, evenly by ink
