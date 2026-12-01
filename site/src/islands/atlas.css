@@ -145,6 +145,22 @@
     position: relative;
   }
 
+  .atlas-map-status {
+    position: absolute;
+    inset-block-start: calc(var(--space-sm) * 2 + var(--hit-size));
+    inset-inline-start: var(--space-sm);
+    margin: var(--none);
+    padding: var(--space-xs) var(--space-sm);
+    border: var(--border);
+    background: var(--bg);
+    font-size: var(--size-small);
+  }
+
+  .atlas-map-status:empty {
+    padding: var(--none);
+    border: var(--none);
+  }
+
   /* Results */
   .atlas-results {
     display: flex;

@@ -188,11 +188,48 @@
     block-size: var(--full);
   }
 
-  .map-view-fill .map-panel-toggle {
+  .map-view-fill .map-toolbar {
     position: absolute;
     inset-block-start: var(--space-sm);
     inset-inline-start: var(--space-sm);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    max-inline-size: calc(var(--full) - var(--space-sm) * 2 - var(--hit-size) * 2);
+  }
+
+  .map-view-fill .map-toolbar .map-tool {
     font-weight: var(--weight-strong);
+  }
+
+  .map-draw-banner {
+    position: absolute;
+    inset-block-end: var(--space-xl);
+    inset-inline: var(--space-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-inline: auto;
+    max-inline-size: var(--measure);
+    padding: var(--space-sm);
+    border: var(--border);
+    background: var(--bg);
+    font-size: var(--size-small);
+    pointer-events: none;
+  }
+
+  /* The banner's text lets clicks through to the map, so a corner can be placed under it; its buttons take them. */
+  .map-draw-banner button {
+    pointer-events: auto;
+  }
+
+  .map-draw-help {
+    margin: var(--none);
+    font-weight: var(--weight-strong);
+  }
+
+  .map-draw-modes {
+    display: flex;
   }
 
   .map-view-fill .map-panel-toggle[aria-expanded='true'] {

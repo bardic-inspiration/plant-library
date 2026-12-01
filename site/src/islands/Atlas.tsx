@@ -7,6 +7,9 @@
  *
  * Spatial scope is explicit only: moving the map writes `center` and `zoom`
  * to the URL (replacing the history entry) and never changes either panel.
+ * State and Ecoregion are picked on the map or checked in the rail alike;
+ * the Drawn area is drawn on the map or made from the frame or typed edges
+ * in the rail (`docs/site.md#atlas`).
  */
 import type { ComponentType } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -16,14 +19,18 @@ import {
   projectsListing,
   queryAtlas,
   serializeAtlasQuery,
+  toggleAtlasFilter,
   type AtlasQuery,
 } from '../../../lib/atlas-query';
+import { parseArea, serializeArea, type Ring } from '../../../lib/spatial';
+import type { OverlayMeta } from '../../../lib/overlays';
 import { atlasActiveChips, buildAtlasSearch, clearAllAtlasFilters, searchAtlasHits } from '../../../lib/atlas-search';
 import { mapPosition, withMapPosition } from '../../../lib/filter';
 import { atlasMapResults, projectFeatures } from '../../../lib/map-data';
 import { url } from '../../../lib/site';
 import type { LibraryIndex } from '../../../lib/types';
 import { AtlasFilterRail } from '../components/ui/AtlasFilterRail';
+import { AtlasDrawnArea } from '../components/ui/AtlasDrawnArea';
 import { ProjectsPanel, SpeciesPanel, type PanelSplit } from '../components/ui/AtlasResults';
 import { Icon } from '../components/ui/Icon';
 import type { MapViewProps } from './MapView';
@@ -54,6 +61,13 @@ function useMapView(): ComponentType<MapViewProps> | undefined {
   return C;
 }
 
+/** The Atlas's spatial facet a selectable overlay's regions set: `geo.state` for States, `geo.ecoregion` for Ecoregions; none for others (County is post-v1.0.0). */
+const SPATIAL: Record<string, { key: string; noun: string }> = {
+  state: { key: 'geo.state', noun: 'State' },
+  ecoregion: { key: 'geo.ecoregion', noun: 'Ecoregion' },
+};
+const spatialOf = (o: OverlayMeta) => SPATIAL[o.facets?.project ?? ''];
+
 function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 }
@@ -76,6 +90,9 @@ export default function Atlas() {
   const [hoverProject, setHoverProject] = useState<string | undefined>(undefined);
   const [hoverSpecies, setHoverSpecies] = useState<string | undefined>(undefined);
   const [pinHover, setPinHover] = useState<string | undefined>(undefined);
+  const [frame, setFrame] = useState<[number, number, number, number] | undefined>(undefined);
+  const [drawRequest, setDrawRequest] = useState(0);
+  const [mapStatus, setMapStatus] = useState('');
   const pushNext = useRef(false);
   const opened = useRef(false);
 
@@ -110,6 +127,20 @@ export default function Atlas() {
   const result = useMemo(() => (index ? queryAtlas(index, query, { searchHits: hits }) : undefined), [index, key, hits]);
   const counts = useMemo(() => (index ? atlasFacetCounts(index, query, { searchHits: hits }) : {}), [index, key, hits]);
   const drawn = useMemo(() => (index && result ? projectFeatures(index.records, atlasMapResults(result)) : undefined), [index, result]);
+  const areaValue = query.extra.area ?? '';
+  const area = useMemo(() => parseArea(areaValue), [areaValue]);
+  // The map reads picked regions under the overlays' own facets (`project.state`); the Atlas holds them as `geo.*`.
+  const geoKey = JSON.stringify([query.filters['geo.state'], query.filters['geo.ecoregion']]);
+  const mapFilters = useMemo(() => {
+    const f: Record<string, string[]> = {};
+    for (const [facet, { key }] of Object.entries(SPATIAL)) if (query.filters[key]?.length) f[`project.${facet}`] = query.filters[key];
+    return f;
+  }, [geoKey]);
+  useEffect(() => {
+    if (!mapStatus) return;
+    const t = setTimeout(() => setMapStatus(''), 4000);
+    return () => clearTimeout(t);
+  }, [mapStatus]);
   const highlight = useMemo(() => {
     if (!result) return [];
     if (hoverSpecies) return projectsListing(result.projects, hoverSpecies);
@@ -125,6 +156,22 @@ export default function Atlas() {
   const nSpecies = result.usedSpeciesCount;
   const summary = `${plural(nProjects, 'project', 'projects')} · ${plural(nSpecies, 'species', 'species')}`;
   const clear = () => update(clearAllAtlasFilters(query));
+  const setArea = (ring: Ring | undefined) => {
+    const extra = { ...query.extra };
+    const value = ring ? serializeArea(ring) : '';
+    if (value) extra.area = value;
+    else delete extra.area;
+    update({ ...query, extra });
+  };
+  const pick = (o: OverlayMeta, id: string) => {
+    const s = spatialOf(o);
+    if (!s) return;
+    const selected = query.filters[s.key]?.includes(id);
+    const has = index.facets.find((f) => f.key === `project.${o.facets!.project}`)?.values.some((v) => v.id === id);
+    if (!selected && !has) return setMapStatus('No projects in this region.');
+    update(toggleAtlasFilter(query, s.key, id));
+  };
+  const regionName = (o: OverlayMeta, id: string) => index.facets.find((f) => f.key === `project.${o.facets?.project}`)?.values.find((v) => v.id === id)?.label;
 
   return (
     <div
@@ -147,7 +194,27 @@ export default function Atlas() {
           </button>
         </div>
         <div id="atlas-filters-body" class="atlas-filters-body">
-          <AtlasFilterRail index={index} searcher={searcher} query={query} counts={counts} onQueryChange={update} />
+          <AtlasFilterRail
+            index={index}
+            searcher={searcher}
+            query={query}
+            counts={counts}
+            onQueryChange={update}
+            slots={{
+              'slot:drawn-area': (
+                <AtlasDrawnArea
+                  area={area}
+                  frame={frame}
+                  canDraw={frame !== undefined}
+                  onDraw={() => {
+                    setScreen('map');
+                    setDrawRequest((n) => n + 1);
+                  }}
+                  onArea={setArea}
+                />
+              ),
+            }}
+          />
         </div>
         <div class="atlas-filters-bar">
           <p class="atlas-filters-summary">{summary}</p>
@@ -188,8 +255,17 @@ export default function Atlas() {
             popup="concise"
             highlight={highlight}
             onHover={setPinHover}
+            filters={mapFilters}
+            onPick={pick}
+            canPick={(o) => Boolean(spatialOf(o))}
+            pickNoun={(o) => spatialOf(o)?.noun ?? o.label}
+            regionLabel={regionName}
+            area={area}
+            onArea={setArea}
+            drawRequest={drawRequest}
             unsupportedNote="This browser can't draw the map (it needs WebGL). The filters and both results panels still work; filter by place with State and Ecoregion under Spatial."
-            onMove={(pos) => {
+            onMove={(pos, bounds) => {
+              setFrame(bounds);
               // The first report is the opening view; only a move the reader makes goes into the URL.
               if (opened.current) {
                 pushNext.current = false;
@@ -203,6 +279,9 @@ export default function Atlas() {
             Loading the map…
           </p>
         )}
+        <p class="atlas-map-status" role="status">
+          {mapStatus}
+        </p>
       </section>
       <div class="atlas-results atlas-screen" data-screen-id="list">
         <div class="atlas-list-switch" role="group" aria-label="Results list">

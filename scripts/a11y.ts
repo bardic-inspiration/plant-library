@@ -11,7 +11,9 @@
  *
  * The Atlas (`/`) is checked as each of its states shows: on narrow screens
  * every screen (Map, Filters, and List with Projects and with Species), and
- * on wide screens with the map's Overlays menu open too.
+ * on wide screens with the map's Overlays menu open too. With a drawn area
+ * (the sample with a state, the ecoregion overlay, and an area) it is also
+ * checked while drawing, with the drawing banner shown.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -92,12 +94,22 @@ async function atlasStates(page: Page, width: number, path: string): Promise<num
     n += await axe(page, `${width}px /${path} [List screen, Projects]`);
     await page.getByRole('group', { name: 'Results list' }).getByRole('button', { name: /^Species/ }).click();
     n += await axe(page, `${width}px /${path} [List screen, Species]`);
+    await bar.getByRole('button', { name: /^Map/ }).click();
   } else {
     const overlays = page.getByRole('button', { name: 'Overlays' });
     if (await overlays.count()) {
       await overlays.click();
       n += await axe(page, `${width}px /${path} [Overlays open]`);
+      await overlays.click();
     }
+  }
+  // Drawing an area: the banner with its shape toggle, over the map.
+  const draw = page.getByRole('toolbar', { name: 'Map tools' }).getByRole('button', { name: 'Draw area' });
+  if (path.includes('area=') && (await draw.count())) {
+    await draw.click();
+    await page.locator('.map-draw-banner').waitFor();
+    n += await axe(page, `${width}px /${path} [drawing an area]`);
+    await page.keyboard.press('Escape');
   }
   return n;
 }

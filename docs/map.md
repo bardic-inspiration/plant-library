@@ -61,10 +61,13 @@ map on the next build.
 | `native-range-fill`, `native-range-line` | A single plant's native states in the map view, a pale fill with a strong outline (`--map-native-range*`), under the water |
 | `project-points` | Projects, colored by type; constructed is filled, proposed is a ring; a mark with a `size` (0–1) grows from `--map-mark-radius` to `--map-mark-radius-max` |
 | `palette-points`, `palette-centers` | Palettes with a site location: a dark disc (`--map-palette`) with a light center (`--map-palette-center`), unclustered, over the projects (D55) |
+| `bbox-fill`, `bbox-line` | The drawn area (or the map view's box): a `--map-selection` tint at `--map-selection-opacity` and a dashed `--map-line-mark` outline, over the basemap and overlays, under the projects |
+| `area-draft-line`, `area-draft-corners` | An area being drawn: the dashed path through its corners to the pointer, and the corners, the first ringed more heavily and grown when the pointer snaps to it; over every mark |
 
 Overlays go under the water layer (`OVERLAY_BEFORE`), so state and county
 polygons that run out over water to the state line are hidden by the
 coastline, and no shoreline-clipped copies of the layers are needed (D41).
+Without a basemap they go under the drawn area, which stays over them.
 
 The opening view is the three states' bounds, written into the style's
 metadata.
@@ -188,7 +191,13 @@ picked regions (`pickedLayers`, filtered to the picked ids by
 overlay can be picked anywhere inside its regions. They take
 `--map-selection` and `--map-selection-opacity`, as does the box filter's
 own source and layers (`bbox`, `BOX_LAYERS`, over the overlays and under
-the projects). What a pick does is in [site.md](site.md#map-view).
+the projects), which the Atlas's drawn area draws on too. What a pick does
+is in [site.md](site.md#map-view) and, in the Atlas,
+[site.md](site.md#spatial-filters). A map given `canPick` picks only from
+the overlays it allows (the Atlas: States and Ecoregions), and with
+`pickNoun` its disambiguator names each region by its tool (*State:
+Washington*). Whenever the filters come to hold a region, the overlays
+that hold it switch on.
 
 The Atlas rings the projects a hovered row points at with a layer of its
 own over every mark (`highlight`, `HIGHLIGHT_LAYERS`), unclustered, so a
@@ -202,6 +211,37 @@ outline, county, and state line colors and widths.
 
 The style guide shows the map with the layer list, and a map with each
 overlay on, with its legend.
+
+### Drawn area
+
+With `onArea` (the Atlas), the map's toolbar has *Draw area*, and *Clear
+drawn area* while `area` holds one; `drawRequest` starts a drawing from
+outside (the Filters rail). Drawing shows an in-canvas banner, *Click to
+place corners · Double-click or press Enter to finish · Backspace undoes ·
+Esc cancels*, with a **Polygon** / **Rectangle** toggle, *Finish* once
+three corners are placed (for touch), and *Cancel*; its text lets clicks
+through to the map, and what happens is announced politely. The map's own
+events place corners, so a polygon is drawn while the map still pans and
+zooms; double-click zoom is off while drawing, and in Rectangle mode drag
+pan and box zoom are too. Region picks and project popups wait while
+drawing. The rules are pure, in `lib/draw-area.ts` (D75):
+
+- **Polygon:** a click adds a corner (`clickVertex`), unless it is within
+  4 px of the last one (so the two clicks of a double-click add one) or 64
+  corners are placed already (it then says to finish). Within 10 px of the
+  first corner, once there are three, the pointer snaps to it and a click
+  closes the loop; double-click or Enter closes it too (`finishDraft`, at
+  least three corners not on one line, else it says so). Backspace removes
+  the last corner; Escape cancels and leaves the active area as it was.
+  Corners are kept as lon/lat and their screen positions recomputed at
+  each step, so panning mid-drawing doesn't break the snap.
+- **Rectangle:** a drag draws an axis-aligned box (`rectangleRing`; under 4
+  px on either axis draws nothing), stored as its four corners like any
+  polygon.
+
+A closed ring goes to `onArea`; the page writes it to `area`
+([site.md](site.md#atlas)) and passes it back as `area`, drawn with
+`ringFeature` on the `bbox` layers.
 
 ### The use choropleth
 
@@ -231,7 +271,8 @@ detail pages' and the workspace's) leave it out of the layer list (D67).
 
 ## Where the rules live
 
-`lib/map-style.ts` (the style, client-safe), `lib/map-data.ts` (what the
+`lib/map-style.ts` (the style, client-safe), `lib/draw-area.ts` (drawing
+an area, tested in `tests/draw-area.test.ts`), `lib/map-data.ts` (what the
 map view draws and what is in view, tested in `tests/map-view.test.ts`), `lib/map-style-load.ts` (reads
 the tokens), `config/overlays.json`, `lib/overlays.ts` and
 `lib/overlays-load.ts` (the overlays, the choropleth's steps and paint), the overlay checks in

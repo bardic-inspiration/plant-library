@@ -1,5 +1,5 @@
 ---
-depends: [spatial-filters, map-graphics, palettes, details]
+depends: [map-graphics, palettes, details]
 ---
 
 # Migration and rename to Plant Atlas
@@ -56,7 +56,7 @@ so old bookmarks and shared links land on the equivalent Plant Atlas view:
 | Legacy v1 parameter | Mapped v1.0.0 behavior |
 |---|---|
 | `type=plant` / `type=project` / `type=palette` | Ignored gracefully (both Projects and Species are always shown; no error). |
-| `bbox=west,south,east,north` | Converted to a 4-corner rectangular `area` spatial filter ([spatial-filters.md](spatial-filters.md#drawn-area-tool)). |
+| `bbox=west,south,east,north` | Converted to a 4-corner rectangular `area` spatial filter (built: [docs/site.md](../../docs/site.md#atlas)). |
 | `project.state=WA` or `plant.usedInState=WA` | Mapped to `geo.state=WA`. |
 | `project.ecoregion=2` or `plant.usedInEcoregion=2` | Mapped to `geo.ecoregion=2`. |
 | `project.usesPlant=plant/acer-circinatum` | Mapped to `species=plant/acer-circinatum`. |
@@ -80,7 +80,7 @@ retired (superseded by `spec/v1.0.0/` and `docs/`) or carried forward cleanly:
 | `spec/v1/` file | Status under v1.0.0 | Reason |
 |---|---|---|
 | [`spec/v1/library.md`](../v1/library.md) | **Retired / superseded** | The standalone list view and `/workspace/` (including its remaining unbuilt workspace-zone item) are removed. |
-| [`spec/v1/map.md`](../v1/map.md) | **Retired / superseded** | Replaced by [`spatial-filters.md`](spatial-filters.md) and [`map-graphics.md`](map-graphics.md). The one remaining item (USDA hardiness zone layer and overlay, D33) moves to the post-v1.0.0 Climate class spatial tool backlog. |
+| [`spec/v1/map.md`](../v1/map.md) | **Retired / superseded** | Replaced by the built spatial filters ([docs/site.md](../../docs/site.md#spatial-filters)) and [`map-graphics.md`](map-graphics.md). The one remaining item (USDA hardiness zone layer and overlay, D33) moves to the post-v1.0.0 Climate class spatial tool backlog. |
 | [`spec/v1/data-model.md`](../v1/data-model.md) | **Carried forward** (until D33 is resolved) | Tracks the sole unbuilt derived value: `geo.hardinessZone` on projects once USDA 2023 zone terms are cleared. |
 | [`spec/v1/sources.md`](../v1/sources.md) | **Carried forward** | Tracks the production dataset (50 PNW natives with full P5 provenance), source survey, PDF plant-list import workflow, and image sourcing—all independent of the Atlas UI redesign. |
 | [`spec/v1/submissions.md`](../v1/submissions.md) | **Carried forward** | Tracks the `folder` store and company handover questions (independent of the Atlas UI redesign). |
