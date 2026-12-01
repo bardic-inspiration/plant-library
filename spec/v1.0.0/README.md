@@ -91,7 +91,7 @@ Confirmed during spec drafting and review:
   roadmap for post-v1.0.0 (built: [docs/site.md](../../docs/site.md#spatial-filters)).
 - **Density visualization:** a **color-coded halftone dot density map** (sharp
   hexagonal halftone dots and multi-ink rosettes, switchable against **Pins**,
-  encoding project count or plant quantity) ([map-graphics.md](map-graphics.md#halftone-dot-density-mode)).
+  encoding project count or plant quantity) ([docs/map.md](../../docs/map.md#halftone-mode)).
 - **Percent-of-palette matching:** dual plain-language modes—**Contains ≥ X%
   of `{palette}`** (coverage, default) and **≥ X% of project is from
   `{palette}`** (compliance, by species or quantity)—with an **Include
@@ -121,7 +121,7 @@ sections Goal, Design, Cases, Done when, Open questions, and Out of scope.
 
 | File | Covers |
 |---|---|
-| [`map-graphics.md`](map-graphics.md) | Pins mode, color-coded halftone dot density mode (hex binning, rosette multi-ink encoding, count vs. quantity, tokens, legend, drill-down), retiring the v1 choropleth |
+| [`map-graphics.md`](map-graphics.md) | What remains of the map graphics: Pins clustering at scale (500 projects, zero overlaps); the Halftone mode is built ([docs/map.md](../../docs/map.md#halftone-mode)) |
 | [`palettes.md`](palettes.md) | Palettes as comparison references (saved standards + ad hoc), dual-mode percent-of-palette matching with cultivar toggle, UI and map display |
 | [`details.md`](details.md) | Vertically scrollable Plant and Project detail modals, standalone URLs and "Open in new tab", contextual Atlas filter actions, palette-diff highlighting |
 | [`migration.md`](migration.md) | `plant-library` → `plant-atlas` rename, route and query-param migration, removing `/workspace/`, top-bar streamlining, fate of every `spec/v1/` file |

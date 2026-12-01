@@ -5,9 +5,9 @@ import { encodeList, SHARE_PARAM } from './workspace';
 import { PRINT_SHEETS } from './export';
 
 export function samplePages(dist: string): string[] {
-  // The Atlas: opening state, a filtered state (Flagship Task 2), free-text search, zero matching projects, spatial filters (a state, the ecoregion overlay, and a drawn area), and Halftone mode.
+  // The Atlas: opening state, a filtered state (Flagship Task 2), free-text search, zero matching projects, spatial filters (a state, the ecoregion overlay, and a drawn area), and Halftone mode at a known view (so the checks can click its cells).
   // The map view with plants and a selected region: what gets planted there.
-  const pages = ['', '?geo.state=WA&plant.form=graminoid', '?q=fern', '?geo.state=WA&plant.form=vine&project.projectType=civic', '?geo.state=WA&overlays=ecoregions&area=-123.2,47.1;-122.6,47;-122.7,44;-123.4,44.1', '?map=halftone&plant.form=shrub', 'map/', 'map/?plant.form=shrub&project.state=WA', 'about/', 'styleguide/'];
+  const pages = ['', '?geo.state=WA&plant.form=graminoid', '?q=fern', '?geo.state=WA&plant.form=vine&project.projectType=civic', '?geo.state=WA&overlays=ecoregions&area=-123.2,47.1;-122.6,47;-122.7,44;-123.4,44.1', '?map=halftone&plant.form=shrub&center=-122.4,45.6&zoom=5.5', 'map/', 'map/?plant.form=shrub&project.state=WA', 'about/', 'styleguide/'];
   for (const type of ['plant', 'project', 'palette']) {
     const dir = join(dist, type);
     if (!existsSync(dir)) continue;

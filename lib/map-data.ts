@@ -247,3 +247,25 @@ export function regionUse(drawn: MapResults, records: readonly IndexRecord[], fa
   }
   return { regions: [...by.values()].sort((a, b) => a.id.localeCompare(b.id)), projects: listing.size };
 }
+
+/**
+ * A project's facts in a map popover (docs/map.md#halftone-mode): its type
+ * (marked proposed) and place, its size, and with a plant filter its matched
+ * quantity, each line only when known.
+ */
+export function projectFacts(
+  rec: Pick<IndexRecord, 'card'> | undefined,
+  p: { place?: string; projectType?: string; status?: string; quantity?: number },
+  typeLabel: (id: string) => string,
+): string[] {
+  const card = rec?.card ?? {};
+  const typeId = p.projectType || (typeof card.projectType === 'string' ? card.projectType : '');
+  const status = p.status || card.status;
+  const place = p.place || (typeof card.place === 'string' ? card.place : '');
+  const type = typeId ? `${typeLabel(typeId)}${status === 'proposed' ? ' (proposed)' : ''}` : '';
+  const lines = [[type, place].filter(Boolean).join(' · ')];
+  const acres = card.sizeAcres;
+  if (typeof acres === 'number' && acres > 0) lines.push(`${acres.toLocaleString('en-US')} ${acres === 1 ? 'acre' : 'acres'}`);
+  if (p.quantity !== undefined) lines.push(`Matching plants: ${p.quantity.toLocaleString('en-US')}`);
+  return lines.filter(Boolean);
+}
