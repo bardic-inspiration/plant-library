@@ -8,7 +8,7 @@
  * - `CellTip`, the hover table of a cell: its projects and its breakdown by
  *   color category.
  * - `CellPopover`, the click popover listing a cell's projects, each linking
- *   its page (A4's Project modal replaces the page).
+ *   its page, which the Atlas opens in its Project modal (`data-detail`).
  *
  * Inks are token names (`--p-green`), drawn as `var(...)`.
  */
@@ -110,7 +110,9 @@ export function CellPopover({ cell, label, projects }: { cell: HalftoneCell; lab
       <ul role="list" class="halftone-cell-projects" aria-label="Projects in this cell">
         {projects.map((p) => (
           <li key={p.key}>
-            <a href={p.url}>{p.name}</a>
+            <a href={p.url} data-detail={p.key}>
+              {p.name}
+            </a>
             {p.facts && <p>{p.facts}</p>}
           </li>
         ))}

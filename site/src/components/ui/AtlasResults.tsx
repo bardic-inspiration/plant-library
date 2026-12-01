@@ -151,7 +151,7 @@ function ProjectRow({ row, plantFilterActive, hovered, onHover }: { row: AtlasPr
   const leave = () => onHover(undefined);
   return (
     <li class="atlas-row atlas-row-project" data-hovered={hovered || undefined} data-key={r.key} onMouseEnter={enter} onMouseLeave={leave} onFocusIn={enter} onFocusOut={leave}>
-      <a class="atlas-row-name" href={r.url}>
+      <a class="atlas-row-name" href={r.url} data-detail={r.key}>
         {r.name}
       </a>
       {type && (
@@ -234,7 +234,7 @@ function SpeciesRow({ row, first, onHover }: { row: AtlasSpeciesRow; first: bool
       onFocusIn={enter}
       onFocusOut={leave}
     >
-      <a class="atlas-row-name" href={r.url}>
+      <a class="atlas-row-name" href={r.url} data-detail={r.key}>
         {common && <span class="atlas-row-common">{common}</span>}
         <span class="atlas-row-botanical">
           <PlantName parts={r.nameParts} fallback={r.name} />

@@ -100,7 +100,7 @@ no footer and no page scroll (`app` on `Base.astro`).
   the tree suggests, grouped, **Combined filters**, **Species**,
   **Projects**, **Regions**, **Traits & Types**, and **Standard palettes**.
   A species adds `species=<key>`; a region or trait checks its value; a
-  project sets `detail` for A4's modal. A combined suggestion reads several
+  project opens it in the [detail modal](#detail-modals) (`detail`). A combined suggestion reads several
   filters typed together, so "grasses in Washington" is one pick that
   checks Form: Grass or grasslike and State: Washington (`combinedSuggestion`,
   D73). Enter without a suggestion searches all text (`q`), narrowing
@@ -108,13 +108,14 @@ no footer and no page scroll (`app` on `Base.astro`).
   chip. The tree has Spatial (State, Ecoregion, and Drawn area), Reference palette (a slot for A5), Species, Projects, and Tags,
   each value with the count checking it would give: projects for spatial
   and project facets, used species for plant facets.
-- **Rows** carry facts only. A project row: its name (linking its page
-  until A4's modal), its type with the type's accent dot (hollow when
+- **Rows** carry facts only. A project row: its name (opening the
+  [detail modal](#detail-modals); a modified click opens its page), its type with the type's accent dot (hollow when
   proposed), its place, client when there is one, and size in acres, and,
   with a plant filter, its matched species and their quantity ("3 matched ·
   2,210 plants"). Sorts: Name A–Z (default), Matching quantity (with a
   plant filter), Size, Completed year, and Plant taxa count. A species row:
-  its common name and styled botanical name (linking its page), its form
+  its common name and styled botanical name (opening the detail modal
+  likewise), its form
   badge, and its projects and plants over the Projects panel. Sorts: Most
   projects (default; ties by quantity, then name), Total quantity,
   Botanical name, Common name, and Height. Each panel draws its first 100
@@ -127,7 +128,7 @@ no footer and no page scroll (`app` on `Base.astro`).
   every passing project that lists it (`projectsListing`); a pointer on a
   project mark highlights its row. A project mark opens a concise popover
   (name, type and place, size, matched quantity under a plant filter, and
-  *Open details*, which opens the project's page). The layer list and legends float
+  *Open details*, which opens the project in the detail modal). The layer list and legends float
   over the map behind an *Overlays* button, on a toolbar with the *Map
   display* switch, *Draw area* (and *Clear drawn area* while there is
   one); the panel opens below the toolbar however many rows it wraps to.
@@ -216,6 +217,56 @@ zero-project states at 1280×800 (and with Overlays open) and 360×740 (each
 of Map, Filters, and List with Projects and with Species), and with a
 state, the Ecoregions overlay, and a drawn area active, also while
 drawing; and that no page scrolls sideways.
+
+### Detail modals
+
+A plant or project opens in a modal over the live Atlas
+(`site/src/components/ui/DetailModal.tsx`, D80), so the map, the filters,
+and both panels stay mounted under it and closing it leaves the camera,
+filters, and panel scroll as they were.
+
+- **What opens one:** any link carrying `data-detail` with an entry key: a
+  Projects or Species row, the Pins popover's *Open details*, a project in
+  a halftone cell's popover, a project picked in the search, and a link
+  inside the modal. A click with a modifier key, or a middle click, follows
+  the link's own `href`, the standalone page.
+- **The dialog:** a native `<dialog>` opened with `showModal()`, labelled by
+  its heading. Below 64rem it fills the window; from 64rem it is a centered
+  sheet (`--modal-max-width`, at most the window less `--modal-inset`) with
+  a 1px black border, square corners, and a dimmed backdrop
+  (`--modal-backdrop`). Its header is sticky and its body scrolls on its
+  own. The header has the title (a plant's common name over its styled
+  botanical name; a project's name over its place), the form badge or the
+  project type with its accent dot, *Open in new tab* (the standalone page,
+  `target="_blank" rel="noopener"`), and *Close* (×, at least `--hit-size`).
+- **Focus:** on opening, and on each step to another entry inside it, focus
+  goes to the entry's heading and the body returns to its top. Tab and
+  Shift+Tab wrap inside the dialog. On closing, focus returns to the link
+  that opened it, or what had focus for a search pick; a map popover's
+  link, gone with its popover, gives way to the map.
+- **Closing:** Escape, a click on the backdrop, and *Close* all close it
+  the same way as Back.
+- **URL and history** (`site/src/lib/detail.ts`): the modal is
+  `detail=plant/<id>` or `detail=project/<id>`, beside every other
+  parameter, which it doesn't change. Opening it pushes a history entry,
+  and so does each step to another entry inside it; each entry records its
+  depth in `history.state`. Back steps out one entry at a time; Escape,
+  the backdrop, and *Close* go back past all of them at once, to the Atlas
+  entry the reader left. A URL that opens with `detail` (shared, bookmarked,
+  or reloaded) first gets the same URL without `detail` under it, so Back
+  or *Close* reveals that Atlas rather than leaving it. A `detail` that
+  isn't a plant or project key is ignored. `detail` isn't a result
+  parameter: opening or closing the modal never re-runs the query.
+- **Loading** (P10): the header draws at once from the index record; the
+  body waits for the full entry, `data/<type>/<id>.json`, fetched only
+  when a modal opens and kept in memory for the session, so reopening an
+  entry is instant. While it loads, a skeleton stands in (`aria-busy`);
+  if it fails, an alert says so with *Retry* and a link to the full page.
+  A failed load isn't cached.
+- **Body:** for now, the entry's summary, then a plant's projects (*Used
+  on*) or a project's plant list, each name opening that entry in place
+  (`DetailSummary`); names a project lists that the library doesn't hold
+  are plain text.
 
 ### Library (v1)
 
