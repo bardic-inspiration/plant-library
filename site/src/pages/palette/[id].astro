@@ -8,9 +8,9 @@ import { buildData, compatPlants, scheduleLines } from '../../../../lib/build-da
 import { renderMarkdown } from '../../../../lib/markdown';
 import { url } from '../../../../lib/site';
 import MapView from '../../islands/MapView.tsx';
-import { libraryUrl } from '../../../../lib/filter';
+import { atlasParams } from '../../../../lib/atlas-query';
+import { atlasHref } from '../../../../lib/detail-view';
 import { featureBounds, paletteFeatures } from '../../../../lib/map-data';
-import { shareUrl } from '../../../../lib/workspace';
 import { printListUrl } from '../../../../lib/export';
 import type { PaletteData, PaletteDerived } from '../../../../lib/types';
 
@@ -30,10 +30,13 @@ const resolve = (k: string) => {
   return t ? { name: t.name, url: url(`${k}/`) } : undefined;
 };
 
-// Site conditions link to the Library filtered by them, taken from this palette's index record so each names a value the index offers.
+// Site conditions link to the Atlas's species that take them: a palette's sun, moisture, and drainage share their vocabularies with the plant facets of the same id.
+// Values come from this palette's index record, so each names a value the index offers.
 const record = data.index.records.find((r) => r.key === key)!;
 const facetLabel = (facet: string, id: string) => data.index.facets.find((f) => f.key === `palette.${facet}`)?.values.find((v) => v.id === id)?.label ?? id;
-const links = (facet: string) => (record.facets[`palette.${facet}`] ?? []).map((id) => ({ text: facetLabel(facet, id), href: libraryUrl({ [`palette.${facet}`]: [id] }) }));
+const links = (facet: string) => (record.facets[`palette.${facet}`] ?? []).map((id) => ({ text: facetLabel(facet, id), href: atlasHref(atlasParams([[`plant.${facet}`, id]])) }));
+// "Open as reference palette in Atlas": the Atlas matching every project against this palette (A5).
+const referenceHref = atlasHref(atlasParams([['palette', key]]));
 type Fact = { label: string; text?: string; links?: { text: string; href: string }[] };
 const facts: Fact[] = [
   { label: 'Sun', links: links('sun') },
@@ -50,8 +53,6 @@ const fit = featureBounds(located);
 const none = { type: 'FeatureCollection' as const, features: [] };
 
 const lines = scheduleLines(d.plantList, data.byKey);
-// "Open in workspace": the workspace's share URL for a copy of the list and its site.
-const workspaceHref = shareUrl({ name: b.name, site: d.site ?? {}, lines: d.plantList });
 // Exports: the schedule as CSV (written by build:index), its print view, and the entry as stored.
 const printHref = printListUrl({ name: b.name, site: d.site ?? {}, lines: d.plantList });
 const site = d.site ? { sun: d.site.sun, moisture: d.site.moisture, soil: d.site.soil, hardinessZone: d.site.hardinessZone ?? dv.geo?.hardinessZone } : undefined;
@@ -98,10 +99,10 @@ const site = d.site ? { sun: d.site.sun, moisture: d.site.moisture, soil: d.site
     <section aria-labelledby="list-heading">
       <h2 id="list-heading">Plant list</h2>
       <p class="list-actions">
-        {d.plantList.length > 0 && <a class="workspace-link" href={workspaceHref}>Open in workspace</a>}
-        {d.plantList.length > 0 && <a class="workspace-link" href={url(`data/${key}.csv`)} download={`${b.entry.id}.csv`}>Schedule as CSV</a>}
-        {d.plantList.length > 0 && <a class="workspace-link" href={printHref}>Print schedule</a>}
-        <a class="workspace-link" href={url(`data/${key}.json`)} download={`${b.entry.id}.json`}>Entry as JSON</a>
+        {d.plantList.length > 0 && <a class="action-link" href={referenceHref}>Open as reference palette in Atlas</a>}
+        {d.plantList.length > 0 && <a class="action-link" href={url(`data/${key}.csv`)} download={`${b.entry.id}.csv`}>Schedule as CSV</a>}
+        {d.plantList.length > 0 && <a class="action-link" href={printHref}>Print schedule</a>}
+        <a class="action-link" href={url(`data/${key}.json`)} download={`${b.entry.id}.json`}>Entry as JSON</a>
       </p>
       <Schedule lines={lines} empty="This palette has no plants yet." />
     </section>

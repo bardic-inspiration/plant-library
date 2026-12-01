@@ -19,7 +19,7 @@ const FIT_TEXT = { pass: 'Suits', fail: 'Not suited', unknown: 'Unknown' } as co
  * columns and the site's marked in words, unknowns written out, conflicting
  * plants tagged, and sentences naming the conflict and each tied
  * alternative, so color is never the only signal. Static: the pages render
- * it at build, and the workspace can render it from the same result.
+ * it at build, and the detail modal renders it from the same result.
  */
 export function CompatPanel({ compat, plants, site, idPrefix = 'compat' }: { compat: Compatibility; plants: ReadonlyMap<string, CompatPlant>; site?: CompatSite; idPrefix?: string }) {
   const nameOf = (k: string) => plants.get(k)?.name ?? k;

@@ -8,7 +8,7 @@
 import type { Difference, Basis } from './submission';
 import { ALLOWED, EXTENSIONS, LABEL, extension, type FileRole, type Sniffed } from './sniff';
 import { resolveLine, type NameIndex } from './export';
-import { cleanLine } from './workspace';
+import { cleanLine } from './plant-list';
 import type { PlantListItem } from './types';
 import { url } from './site';
 

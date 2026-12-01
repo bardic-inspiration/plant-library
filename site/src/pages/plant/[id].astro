@@ -5,7 +5,6 @@ import { Conditions } from '../../components/ui/Conditions';
 import { buildData } from '../../../../lib/build-data';
 import { plantView } from '../../../../lib/detail-view';
 import MapView from '../../islands/MapView.tsx';
-import { AddToList } from '../../components/ui/AddToList';
 import {
   ActionsBar,
   DLink,
@@ -29,7 +28,6 @@ const { key } = Astro.props as { key: string };
 const data = buildData();
 // Every fact on the page comes from the plant's detail view, which the Atlas's detail modal renders too (lib/detail-view.ts, P3).
 const view = plantView(key, data);
-const { listLimit } = data.index;
 const map = view.usedOn?.map;
 ---
 <Base title={view.name} description={view.summary}>
@@ -43,7 +41,6 @@ const map = view.usedOn?.map;
       {view.synonyms.length ? <p class="synonyms">Also sold or published as {view.synonyms.map((s, i) => <>{i ? ', ' : ''}<i>{s}</i></>)}</p> : null}
       <p class="summary">{view.summary}</p>
       <Conditions sun={view.sun} moisture={view.moisture} />
-      <AddToList client:only="preact" entry={key} name={view.name} limit={listLimit} />
       <ActionsBar actions={view.actions} contribute={view.contribute} />
     </header>
 

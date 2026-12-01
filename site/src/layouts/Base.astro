@@ -8,7 +8,7 @@ import { buildData } from '../../../lib/build-data';
 interface Props {
   title?: string;
   description?: string;
-  current?: 'library' | 'map' | 'workspace' | 'contribute' | 'about';
+  current?: 'atlas' | 'contribute' | 'about';
   /** The Atlas frame: the page fills the window under the top bar, with no footer; `main` scrolls only for the no-JS list. */
   app?: boolean;
 }
@@ -18,11 +18,9 @@ const { fixtureData, entries } = buildData().library;
 // Prototype plants in content/ are fixtures too (docs/sources.md, Data stages).
 const fixturePlants = !fixtureData && entries.some((e) => e.entry.meta.fixture === true);
 
-// Only built sections appear; the rest join as they are built (spec/v1/README.md milestones).
+// The top bar: the Atlas, Contribute, and About. Compare, Print, and the style guide are reached from the pages that use them.
 const nav = [
-  { id: 'library', label: 'Library', href: url() },
-  { id: 'map', label: 'Map', href: url('map/') },
-  { id: 'workspace', label: 'Workspace', href: url('workspace/') },
+  { id: 'atlas', label: 'Atlas', href: url() },
   { id: 'contribute', label: 'Contribute', href: url('contribute/') },
   { id: 'about', label: 'About', href: url('about/') },
 ] as const;

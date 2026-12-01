@@ -16,7 +16,8 @@ import {
   type PaletteMatch,
   type ReferencePalette,
 } from './palette-match';
-import { bboxToArea, parseArea, projectInArea, serializeArea } from './spatial';
+import { legacyAtlasParams } from './filter';
+import { parseArea, projectInArea, serializeArea } from './spatial';
 import type { IndexFacet, IndexRecord, LibraryIndex } from './types';
 
 export type AtlasMatchMode = 'any' | 'all';
@@ -114,9 +115,9 @@ export function isAtlasFilterKey(key: string): boolean {
   return /^(geo|plant|project|tag)\.[A-Za-z0-9-]+$/.test(key);
 }
 
-/** Parse a URL query string or `URLSearchParams` into a canonical `AtlasQuery`. */
+/** Parse a URL query string or `URLSearchParams` into a canonical `AtlasQuery`, v1 parameters translated first (`legacyAtlasParams`). */
 export function parseAtlasQuery(search: string | URLSearchParams): AtlasQuery {
-  const params = typeof search === 'string' ? new URLSearchParams(search) : search;
+  const params = legacyAtlasParams(search);
   const out = emptyAtlasQuery();
   for (const [k, v] of params) {
     if (k === 'q') out.q = v;
@@ -128,8 +129,6 @@ export function parseAtlasQuery(search: string | URLSearchParams): AtlasQuery {
       if (PROJECT_SORTS.has(v as ProjectSortId)) out.sortProjects = v as ProjectSortId;
     } else if (k === 'sortSpecies') {
       if (SPECIES_SORTS.has(v as SpeciesSortId)) out.sortSpecies = v as SpeciesSortId;
-    } else if (k === 'view' || k === 'type') {
-      continue;
     } else if (isAtlasFilterKey(k)) {
       if (!v) continue;
       const list = (out.filters[k] ??= []);
@@ -138,17 +137,10 @@ export function parseAtlasQuery(search: string | URLSearchParams): AtlasQuery {
       out.extra[k] = v;
     }
   }
-  // Drawn area (`area`): kept canonical, a malformed ring silently dropped. A legacy v1 `bbox`
-  // becomes the equivalent rectangle when no `area` is given, and is never kept itself.
+  // Drawn area (`area`): kept canonical, a malformed ring silently dropped (a v1 `bbox` is already one).
   const area = parseArea(out.extra.area);
-  const legacy = out.extra.bbox;
   delete out.extra.area;
-  delete out.extra.bbox;
   if (area) out.extra.area = serializeArea(area);
-  else if (legacy) {
-    const fromBbox = bboxToArea(legacy);
-    if (fromBbox) out.extra.area = fromBbox;
-  }
   canonicalPaletteParams(out.extra);
   return out;
 }

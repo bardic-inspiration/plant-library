@@ -317,15 +317,11 @@ export interface IndexRecord {
   search: Record<string, string>;
   card: Record<string, unknown>;
   createdAt: string;
-  /** A plant's companions (`PlantDerived.companions`); absent when it has none. */
-  companions?: Companion[];
 }
 
 export interface LibraryIndex {
   facets: IndexFacet[];
   records: IndexRecord[];
-  /** The most lines a workspace list may hold (`listLimit` in lib/workspace.ts). */
-  listLimit: number;
   /** The search fields across types; boosted ones weigh more. */
   searchFields: { boosted: string[]; fields: string[] };
 }

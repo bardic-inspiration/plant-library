@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildData } from '../lib/build-data';
-import { applyQuery, emptyQuery, mapPosition, mapUrl, parseQuery, serializeQuery, viewUrl, withMapPosition, type Query } from '../lib/filter';
+import { applyQuery, emptyQuery, mapPosition, parseQuery, serializeQuery, viewUrl, withMapPosition, type Query } from '../lib/filter';
 import { detailFeatures, featureBounds, inView, mapResults, projectFeatures, regionUse, unplaced, type Bounds } from '../lib/map-data';
 import { BASE } from '../lib/site';
 import type { IndexRecord } from '../lib/types';
@@ -174,12 +174,6 @@ describe('small maps on detail pages (#32)', () => {
     const unused = records.find((r) => r.type === 'plant' && !(r.links?.project ?? []).length)!;
     expect(detailFeatures(unused.key, records).features).toEqual([]);
     expect(featureBounds(detailFeatures(unused.key, records))).toBeUndefined();
-  });
-
-  it('a region name links to the map view with the same filter as its Library link', () => {
-    const filters = { 'project.county': ['41059'] };
-    expect(mapUrl(filters)).toBe(viewUrl(parseQuery(serializeQuery({ ...emptyQuery(), filters })), 'map'));
-    expect(mapUrl(filters)).toBe(`${BASE}map/?project.county=41059`);
   });
 });
 

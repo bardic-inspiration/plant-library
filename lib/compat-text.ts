@@ -3,7 +3,7 @@
  * (lib/compat.ts): which columns each axis's grid shows, and the sentences
  * that name what is shared, what conflicts, and what doesn't fit the site, so
  * color is never the only signal (spec: library.md, Compatibility panel).
- * Pure and client-safe: the pages and the workspace share it.
+ * Pure and client-safe: the pages and the detail modal share it.
  */
 import { COMPAT_AXES, type CompatAxis, type CompatAxisResult, type CompatSite } from './compat';
 

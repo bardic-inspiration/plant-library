@@ -9,7 +9,7 @@ import { emptyAtlasQuery, queryAtlas } from '../../../lib/atlas-query';
 const { index } = buildData();
 const opening = queryAtlas(index, emptyAtlasQuery());
 ---
-<Base current="library" title="Atlas" app>
+<Base current="atlas" title="Atlas" app>
   <h1 class="visually-hidden">Plant Atlas</h1>
   <Atlas client:only="preact" />
   <section id="atlas-fallback" aria-labelledby="fallback-heading">

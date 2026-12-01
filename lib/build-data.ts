@@ -12,7 +12,6 @@ import { nameSegments, fullName, normalizeName } from './names';
 import { facetValues, flatFacets, getPath, indexFacets, type Labeller } from './facets';
 import { plainText } from './markdown';
 import { entryUrl, url } from './site';
-import { listLimit as workspaceListLimit } from './workspace';
 import type { GeoLayers } from './geo';
 import type { Entry, FacetLabels, IndexRecord, LibraryIndex, PaletteData, PaletteDerived, PlantData, PlantListItem, PlantDerived, ProjectData, ProjectDerived } from './types';
 
@@ -311,9 +310,6 @@ export function buildData(opts: { dataRoot?: string } = {}): BuildData {
       rec.nameParts = nameSegments(b.entry.data as unknown as PlantData);
       const synonyms = (b.entry.data as unknown as PlantData).synonyms;
       if (synonyms?.length) rec.synonyms = synonyms;
-      // Its companions, so the workspace can list them first among the plants that fit.
-      const comp = (b.derived as unknown as PlantDerived).companions;
-      if (comp?.length) rec.companions = comp;
     }
     const pinned = ((b.entry.data as { images?: { file: string; alt: string; pinned?: boolean }[] }).images ?? []).find((i) => i.pinned);
     if (pinned) rec.thumb = { src: url(pinned.file), alt: pinned.alt };
@@ -323,8 +319,7 @@ export function buildData(opts: { dataRoot?: string } = {}): BuildData {
     boosted: [...new Set(Object.values(config.types).flatMap((t) => t.search.boosted))],
     fields: [...new Set(Object.values(config.types).flatMap((t) => t.search.fields))],
   };
-  const listLimit = workspaceListLimit(plants.values());
-  const result = { library, entries, byKey, index: { facets, records, searchFields, listLimit }, projects };
+  const result = { library, entries, byKey, index: { facets, records, searchFields }, projects };
   if (!opts.dataRoot) cache = result;
   return result;
 }

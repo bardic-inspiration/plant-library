@@ -19,7 +19,7 @@ built from the tokens, glyphs, project clustering, the overlay registry
 with the project, state, county, and ecoregion overlays and the layer list,
 the `/map/` view, the region filters (picking regions and the box), the
 small maps on detail pages, and palette points are built; see [docs/map.md](../../docs/map.md) and
-[docs/site.md](../../docs/site.md#map-view). What remains is below.
+[docs/site.md](../../docs/site.md#v1-links). What remains is below.
 
 ### Boundary data
 

@@ -33,7 +33,7 @@ import { fieldWarnings, flatFields, getPath, prune, setPath, traitOptions, type 
 import { editDifferences, entryHash, type Basis } from '../../../lib/submission';
 import { sniff, type FileRole, type Sniffed } from '../../../lib/sniff';
 import { recordNameIndex } from '../../../lib/export';
-import { decodeList, SHARE_PARAM } from '../../../lib/workspace';
+import { decodeList, SHARE_PARAM } from '../../../lib/plant-list';
 import { normalizeName } from '../../../lib/names';
 import { entryUrl, url } from '../../../lib/site';
 import type { LibraryIndex, PlantListItem } from '../../../lib/types';
@@ -64,7 +64,7 @@ interface Route {
   target?: string;
   /** Add plant: the name to start from (an unsourced name on a project page). */
   name?: string;
-  /** Submit palette: the workspace list, as its share link encodes it. */
+  /** Submit palette: a plant list carried in the URL (`?list=…`, lib/plant-list.ts). */
   list?: string;
 }
 
@@ -181,7 +181,7 @@ const addHelp = (type: string) =>
     : type === 'project'
       ? 'A project and its plant list: picked, pasted, or attached as a file.'
       : type === 'palette'
-        ? 'A plant list for a condition or a design; start one in the workspace.'
+        ? 'A plant list for a condition or a design.'
         : 'A new entry.';
 
 const KIND_LABELS: Record<SubmissionKind, string> = { add: 'New entry', edit: 'Edit', photo: 'Photos', note: 'Field note' };
@@ -431,7 +431,7 @@ function EntryForm({ route, model, title, index, noteFields, maxBytes, fixturesO
   const [sending, setSending] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
 
-  // A new entry starts from the route: a name for a plant, the workspace's list for a palette.
+  // A new entry starts from the route: a name for a plant, a list carried in the URL for a palette.
   useEffect(() => {
     if (form !== 'add' || draft.entry) return;
     let entry: Obj = {};
@@ -714,7 +714,7 @@ function formIntro(form: Route['form'], model: TypeModel): string {
   switch (form) {
     case 'add':
       return model.type === 'palette'
-        ? 'Submit a plant list to the library as a palette. Start from the workspace’s “Submit to library” to bring a list you built there.'
+        ? 'Submit a plant list to the library as a palette: pick its plants below, or paste rows from a spreadsheet.'
         : `Describe a ${model.label.toLowerCase()} the library lacks.`;
     case 'edit':
       return 'The form opens with the entry as published. Change what you know is different, and say for each change what it is based on.';

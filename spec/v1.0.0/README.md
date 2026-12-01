@@ -107,12 +107,12 @@ Confirmed during spec drafting and review:
 - **Workspace removed:** `/workspace/` is removed altogether; saved standard
   palettes are contributed through `/contribute/`, and ad hoc comparison
   palettes live directly in the Atlas Reference palette control
-  ([migration.md](migration.md#route-and-url-migration)).
+  (built: [docs/site.md](../../docs/site.md#v1-links), D84).
 - **Rename and migration:** `plant-library` becomes **`plant-atlas`** (**Plant
-  Atlas**); `/` becomes the map-first Atlas, `/map/` redirects to `/` keeping
-  its query string, the top bar is **Atlas · Contribute · About**, and
-  `spec/v1/library.md` and `spec/v1/map.md` are superseded
-  ([migration.md](migration.md)).
+  Atlas**), and `spec/v1/library.md` and `spec/v1/map.md` are superseded
+  ([migration.md](migration.md)); `/` is the map-first Atlas, `/map/`
+  redirects to `/` keeping its query string and hash, and the top bar is
+  **Atlas · Contribute · About** (built: [docs/site.md](../../docs/site.md#v1-links)).
 
 ## Areas
 
@@ -121,7 +121,7 @@ sections Goal, Design, Cases, Done when, Open questions, and Out of scope.
 
 | File | Covers |
 |---|---|
-| [`migration.md`](migration.md) | `plant-library` → `plant-atlas` rename, route and query-param migration, removing `/workspace/`, top-bar streamlining, fate of every `spec/v1/` file |
+| [`migration.md`](migration.md) | `plant-library` → `plant-atlas` rename, fate of every `spec/v1/` file |
 
 ## UX goals and measurable criteria
 

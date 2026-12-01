@@ -45,13 +45,18 @@
  * counts, and row figures `queryAtlas` gives; a Project modal shows the
  * comparison and its *Missing from project* list; and a pin's popover
  * states its palette match.
+ *
+ * The migration (spec/v1.0.0 A6): an old `/map/` link with v1 parameters
+ * and a hash lands on `/` with its query string and hash kept, and renders
+ * the Atlas view its translated query gives; the top bar lists Atlas,
+ * Contribute, and About.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
 import { loadConfig } from '../lib/config';
 import { serve } from '../lib/serve';
-import { parseAtlasQuery, queryAtlas } from '../lib/atlas-query';
+import { parseAtlasQuery, queryAtlas, serializeAtlasQuery } from '../lib/atlas-query';
 import { matchFigure, paletteChipLabel, paletteSettings } from '../lib/palette-match';
 import { parseArea, type LonLat } from '../lib/spatial';
 import type { LibraryIndex } from '../lib/types';
@@ -609,6 +614,26 @@ async function referencePalettes(page: Page, base: string, mobile: boolean) {
   check(((await popup.textContent().catch(() => '')) ?? '').includes(`Palette match: ${f.percent} · ${f.fraction}`), `palette: the pin's popover states its match (${f.percent})`);
 }
 
+/** `/map/?…#…` forwards to `/` with the same query string and hash, and the Atlas renders the translated query. */
+async function mapRedirect(page: Page, base: string, mobile: boolean) {
+  const search = '?plant.form=graminoid&project.state=WA';
+  await page.goto(`${base}map/${search}#atlas`, { waitUntil: 'networkidle' });
+  await page.waitForURL((u) => u.pathname === new URL(base).pathname, { timeout: 10000 }).catch(() => {});
+  const landed = new URL(page.url());
+  check(landed.pathname === new URL(base).pathname, `map redirect: /map/ forwards to / (${landed.pathname})`);
+  // The Atlas may rewrite the URL to its canonical form (geo.state for project.state); either way it holds the same query.
+  const canonical = serializeAtlasQuery(parseAtlasQuery(search));
+  check(serializeAtlasQuery(parseAtlasQuery(landed.search)) === canonical, `map redirect: the query string is kept (${landed.search})`);
+  check(landed.hash === '#atlas', `map redirect: the hash is kept (${landed.hash})`);
+  check((await page.locator('.atlas').count()) === 1, 'map redirect: the Atlas renders');
+  if (mobile) await screenBar(page).getByRole('button', { name: /^List/ }).click();
+  const want = expected('?plant.form=graminoid&geo.state=WA');
+  check((await panelCount(page, 'projects')) === want.projects, `map redirect: Projects panel counts ${want.projects}, as geo.state=WA gives`);
+  check((await panelCount(page, 'species')) === want.species, `map redirect: Species panel counts ${want.species}`);
+  const nav = (await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()).map((t) => t.trim());
+  check(nav.join(' · ') === 'Atlas · Contribute · About', `top bar: Atlas · Contribute · About (${nav.join(' · ')})`);
+}
+
 const { server, url } = await serve(dist, config.site.base, 4502);
 const browser = await chromium.launch();
 try {
@@ -621,7 +646,7 @@ try {
       await walk(page, url, task, vp.mobile);
       await context.close();
     }
-    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell, detailModals, referencePalettes]) {
+    for (const run of [mapRedirect, panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell, detailModals, referencePalettes]) {
       const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await context.newPage();
       page.on('pageerror', (e) => check(false, `page error: ${e.message}`));

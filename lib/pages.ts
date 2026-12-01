@@ -1,13 +1,12 @@
 /** The pages the a11y and snapshot runs visit: one of each kind in the built site. Node only. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { encodeList, SHARE_PARAM } from './workspace';
+import { encodeList, SHARE_PARAM } from './plant-list';
 import { PRINT_SHEETS } from './export';
 
 export function samplePages(dist: string): string[] {
   // The Atlas: opening state, a filtered state (Flagship Task 2), free-text search, zero matching projects, spatial filters (a state, the ecoregion overlay, and a drawn area), and Halftone mode at a known view (so the checks can click its cells).
-  // The map view with plants and a selected region: what gets planted there.
-  const pages = ['', '?geo.state=WA&plant.form=graminoid', '?q=fern', '?geo.state=WA&plant.form=vine&project.projectType=civic', '?geo.state=WA&overlays=ecoregions&area=-123.2,47.1;-122.6,47;-122.7,44;-123.4,44.1', '?map=halftone&plant.form=shrub&center=-122.4,45.6&zoom=5.5', 'map/', 'map/?plant.form=shrub&project.state=WA', 'about/', 'styleguide/'];
+  const pages = ['', '?geo.state=WA&plant.form=graminoid', '?q=fern', '?geo.state=WA&plant.form=vine&project.projectType=civic', '?geo.state=WA&overlays=ecoregions&area=-123.2,47.1;-122.6,47;-122.7,44;-123.4,44.1', '?map=halftone&plant.form=shrub&center=-122.4,45.6&zoom=5.5', 'about/', 'styleguide/'];
   for (const type of ['plant', 'project', 'palette']) {
     const dir = join(dist, type);
     if (!existsSync(dir)) continue;
@@ -44,20 +43,14 @@ export function samplePages(dist: string): string[] {
     const located = readdirSync(palettes).sort().find((id) => readFileSync(join(palettes, id, 'index.html'), 'utf8').includes('id="location-heading"'));
     if (located && !pages.includes(`palette/${located}/`)) pages.push(`palette/${located}/`);
   }
-  // The workspace, empty and holding a palette's list opened by its share link.
-  if (existsSync(join(dist, 'workspace'))) {
-    pages.push('workspace/');
-    const dataDir = join(dist, 'data', 'palette');
-    const first = existsSync(dataDir) ? readdirSync(dataDir).filter((f) => f.endsWith('.json')).sort()[0] : undefined;
-    if (first) {
-      const e = JSON.parse(readFileSync(join(dataDir, first), 'utf8')) as { name?: string; data: { site?: object; plantList: [] } };
-      const list = encodeList({ name: e.name ?? first, site: e.data.site ?? {}, lines: e.data.plantList });
-      pages.push(`workspace/?${SHARE_PARAM}=${list}`);
-      // The print view: that list's schedule, and its plants' cut sheets.
-      if (existsSync(join(dist, 'print'))) pages.push(`print/?${SHARE_PARAM}=${list}`, `print/?${PRINT_SHEETS}=1&${SHARE_PARAM}=${list}`);
-      // Submit palette, from that list.
-      if (existsSync(join(dist, 'contribute'))) pages.push(`contribute/?form=add&type=palette&${SHARE_PARAM}=${list}`);
-    }
+  // A palette's plant list carried in a URL: the print view's schedule and cut sheets for it, and Submit palette from it.
+  const dataDir = join(dist, 'data', 'palette');
+  const first = existsSync(dataDir) ? readdirSync(dataDir).filter((f) => f.endsWith('.json') && !f.endsWith('.view.json')).sort()[0] : undefined;
+  if (first) {
+    const e = JSON.parse(readFileSync(join(dataDir, first), 'utf8')) as { name?: string; data: { site?: object; plantList: [] } };
+    const list = encodeList({ name: e.name ?? first, site: e.data.site ?? {}, lines: e.data.plantList });
+    if (existsSync(join(dist, 'print'))) pages.push(`print/?${SHARE_PARAM}=${list}`, `print/?${PRINT_SHEETS}=1&${SHARE_PARAM}=${list}`);
+    if (existsSync(join(dist, 'contribute'))) pages.push(`contribute/?form=add&type=palette&${SHARE_PARAM}=${list}`);
   }
   // The compare page, empty, with two plants used on projects, and with two regions holding projects.
   const analysis = join(dist, 'analysis.json');

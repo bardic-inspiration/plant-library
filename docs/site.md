@@ -13,11 +13,10 @@ palette, linked to each other (P4, P7, P10).
 | Route | Content |
 |---|---|
 | `/` | The Plant Atlas: filters, map, and the Projects and Species panels |
-| `/map/` | The v1 Library map view, until A6 redirects it to `/` |
+| `/map/` | A redirect to `/`, keeping the query string and hash ([v1 links](#v1-links)) |
 | `/plant/<id>/` | Plant detail page |
 | `/project/<id>/` | Project detail page |
 | `/palette/<id>/` | Palette detail page |
-| `/workspace/` | The palette workspace |
 | `/compare/` | Two plants, or two regions, side by side; not in navigation |
 | `/contribute/` | The contribution forms and My submissions ([submissions.md](submissions.md#forms)) |
 | `/print/` | Print view: a plant schedule or plant cut sheets; not in navigation |
@@ -25,7 +24,7 @@ palette, linked to each other (P4, P7, P10).
 | `/styleguide/` | Every component state; not in navigation |
 | `/404.html` | Not found |
 
-The top bar lists Library (the Atlas at `/`), Map, Workspace, Contribute, and About, until A6 streamlines it.
+The top bar lists **Atlas** (`/`), **Contribute**, and **About**; the wordmark links `/` too. Compare, Print, and the style guide are reached from the pages that use them.
 
 ### Index
 
@@ -34,12 +33,11 @@ that has values, plus one per tag key, values in vocabulary order) and one
 lean record per entry: key, name and styled name parts, summary, URL,
 thumbnail (the pinned image), facet values, tags, refs, back-refs, sort
 keys, search text, and card fields, and a plant's synonyms, so the browser
-matches list text to plants as validation does. It also holds
-`listLimit`, the most lines a workspace list may hold. Only types the site
+matches list text to plants as validation does. Only types the site
 builds pages for are indexed (`hasPages`, D35); projects and palettes are,
 with their card fields. Full entries
 of every type are at
-`site/public/data/<type>/<id>.json`, for later exports and the workspace;
+`site/public/data/<type>/<id>.json`, for exports and print;
 each plant's and project's detail view, which its modal loads, is beside it
 as `<id>.view.json` ([Detail modals](#detail-modals)).
 
@@ -423,12 +421,13 @@ the schedule's `In palette` badges, and a pin's match in its popover.
 as the palette, and a Project modal compared with it, at 1280×800 and
 360×740.
 
-### Library (v1)
+### Facets and the v1 query
 
-`site/src/islands/Library.tsx`, the v1 Library, now serves only `/map/`
-until A6 retires it; its list view at `/` gave way to the Atlas. The
-sections below describe it as it stands. It loads the index once
-(revalidating) and filters in memory.
+The v1 Library island and its map view are retired: `/` is the Atlas and
+`/map/` redirects to it ([v1 links](#v1-links)). The facet rules below hold
+for the index the Atlas filters, and the v1 query (`lib/filter.ts`:
+search, facet filters, and sort) remains for the print view's
+`?sheets=1&…` and the tests.
 
 - **Search:** MiniSearch, prefix and light fuzzy matching, all terms
   required. Botanical name, common names, synonyms, and trade name weigh
@@ -492,15 +491,7 @@ sections below describe it as it stands. It loads the index once
 - **URL state:** `lib/filter.ts`. Search is `q`, a filter is its facet key
   repeated per value (`plant.sun=shade&plant.sun=part-shade`), then `sort`.
   The page is the view (D46): an old `view` parameter is dropped. Unknown
-  parameters are kept, so the map's `center` and `zoom` survive the list
-  view. Checking a value pushes a history entry; typing replaces it.
-- **View switch:** List and Map, beside the count, link the same query
-  string to `/` (now the Atlas, which reads the facet parameters it shares)
-  and `/map/` (`viewUrl`).
-- **Layout:** the tree is a sidebar from 64rem; below that it sits closed
-  behind a Filters button. Every page keeps the scrollbar's room
-  (`scrollbar-gutter: stable` on `html`), so the sidebar doesn't shift as
-  filtering makes the page shorter or longer than the window.
+  parameters are kept.
 - **Cards:** a plant card shows its pinned image (none, and no
   placeholder, when it has none), botanical name, primary common name, form
   badge, a Native badge, height and spread, hardiness, sun and moisture as
@@ -509,98 +500,42 @@ sections below describe it as it stands. It loads the index once
   a location, its plant count (distinct refs plus distinct unsourced names,
   as a project card counts them), sun and moisture as labelled icons, and
   drainage and a stated zone as text, or "No site conditions".
-- **Add to list:** every card the island draws ends with an *Add to list*
-  button for the workspace's current list: a plant adds a line (once; a
-  plant already on the list says so), a project or palette adds its whole
-  list, line by line, from its full entry. A status beside the button says
-  what happened and links the workspace. The static list, without
-  JavaScript, has no button.
 
-### Map view
+### v1 links
 
-`/map/` is the same island (`Library` with `view="map"`): the search,
-filter tree, chips, sort, and URL state above, with the results drawn on the
-map ([map.md](map.md)) instead of listed. The map component is imported only
-on this page.
+Old bookmarks and shared links land on the equivalent Atlas view.
 
-- **Projects** in the results are points, clustered when zoomed out, colored
-  by type, filled when constructed and hollow when proposed. A point opens a
-  popup with the project's card, linking its page.
-- **Palettes** whose site has a location are points of their own kind: a
-  dark disc with a light center, unclustered, over the projects, opening a
-  popup with the palette's card. A palette with no location is counted
-  among the results the map can't place (D55).
-- **Plants** have no location of their own: with plants in the results, the
-  map draws the projects whose lists ref a matching plant, among those that
-  meet the query's project filters, each sized by the quantity of matching
-  plants it lists (the popup gives the figure). With exactly one plant in
-  the results, the states it is native to are drawn with a legend, or a note
-  says no native range is recorded (D47, D48). `mapResults` in
-  `lib/map-data.ts`.
-- **Results in view:** a panel beside the map lists the results in view in
-  card form (projects drawn in the bounds, plants with a drawn project in
-  them) and follows the map when it settles. Results the map can't place
-  (plants on no drawn project) are counted under it, with a link to the list
-  view. Below 64rem the panel is a sheet fixed to the bottom of the screen
-  that pulls up over the map.
-- **Region filters:** with a selectable overlay on (ecoregions, counties,
-  states), clicking a region toggles it as a filter value, exactly as the
-  tree would, and the regions the filters hold are drawn in the selection
-  color. The value goes on the first of the overlay's `facets` that offers
-  it, the project facet in the registry, which also reaches plants through
-  their projects (D39); a second click, or the chip, removes it, whichever
-  facet set it. Several can be picked; they are ORed like any tree values.
-  With more than one selectable overlay on, a click asks which region it
-  meant. A region no entry is in does nothing (D50; `pickRegion` in
-  `lib/filter.ts`).
-- **Box filter:** *Draw a box* lets the reader drag a box over the map
-  (Escape cancels), and *Use this view* takes the map's bounds as one, for
-  keyboard use. The box is held in the URL as `bbox=west,south,east,north`
-  (rounded to four decimals), drawn on the map, and listed at the top of the
-  tree and as a chip, each with a way to clear it. Projects meet it by their
-  point; a plant meets it through a project inside it that also meets the
-  query's project filters, and the map draws only those projects (D51;
-  `withBbox`, `matches`).
-- **Plant use:** retired with v1.0.0's Halftone mode (D77); the layer
-  list no longer offers it ([map.md](map.md#overlays)).
-- **What gets planted here:** under the map, once a region filter holds a
-  value (a region picked on the map, or a value under a project's
-  Location or a plant's Used in), the plants listed on every project in
-  the selected regions, whatever the other filters: the number of projects
-  (the sample size) and the note that the library reflects the projects
-  entered; taxa, names not in the library, native share, and total
-  quantity, each with its projects; the mix by form; and the plants ranked
-  by projects or by quantity (the first 20, then *Show all*), each linked,
-  with its projects and quantity. *Download as CSV* saves the ranked table
-  (rank, botanical and common name, form, projects, quantity;
-  `regionCsv` in `lib/export.ts`). With one region selected, *Compare with
-  another region* opens the [compare page](#compare-page) with it; with
-  two, *Compare these two side by side* opens it with both. With no region selected a line says how
-  to pick one. The figures are `regionSummary` over `projectsIn`, run in
-  the browser on `site/public/analysis.json`, fetched the first time a
-  region is selected (`site/src/islands/RegionView.tsx`,
-  `lib/analysis-data.ts`; D67).
-- Both carry over to the list view in the query string. With no results the
-  map stays, so a pick can be undone on it. A map view opened with region
-  filters (a detail page's *on the map* link, or a list view's) switches on
-  the overlays that hold them, so the regions show picked.
-- **Position:** the map opens on the three states, or at `center=lon,lat`
-  and `zoom` from the URL; a move the reader makes writes them back
-  (`mapPosition`, `withMapPosition`).
-- **Without JavaScript** the page lists every entry with a note; **without
-  WebGL** the island shows the list view with a note.
+- **`/map/`** is a static stub (`site/src/pages/map.astro`): an inline
+  script forwards to `/` with `location.replace`, keeping
+  `location.search` and `location.hash`, and a `<meta http-equiv="refresh">`
+  falls back to `/` without JavaScript. It is `noindex`, with `/` as its
+  canonical URL. `npm run e2e` follows `/map/?plant.form=graminoid&project.state=WA#atlas`
+  to `/` and checks the query, the hash, and the panels' counts.
+- **v1 query parameters** are translated before the Atlas parses its query
+  (`legacyAtlasParams` in `lib/filter.ts`, called by `parseAtlasQuery`):
 
-`npm run a11y` loads the map view at both widths, fails if the map
-drew no project or palette marks, and runs axe with the results panel showing (D49);
-it also loads the map view with shrubs in Washington, switches on *Plant
-use*, and checks its legend and the per-region view.
+  | v1 parameter | On the Atlas |
+  |---|---|
+  | `type`, `view` | Dropped |
+  | `bbox=w,s,e,n` | The rectangle as a Drawn area (`area`); a valid `area` given beside it wins, and an invalid box is dropped |
+  | `project.state`, `plant.usedInState` | `geo.state` |
+  | `project.ecoregion`, `plant.usedInEcoregion` | `geo.ecoregion` |
+  | `project.usesPlant=plant/<id>` | `species=plant/<id>` |
+  | `plant.usedOn=project/<id>` | Opens that project's detail (`detail=project/<id>`), the first one given, unless a detail is already open |
+
+  Translated values join any the query already gives for the same key,
+  without repeats; every other parameter is kept as it is. The other v1
+  facet keys (`project.<facet>`, `plant.<facet>`, `tag.<key>`) are the
+  Atlas's own.
+- **The compare page's region heads** link the Atlas filtered to the
+  region, through the same translation.
 
 ### Plant page
 
 Rendered from the plant's detail view (`plantView` in
 `lib/detail-view.ts`), as its [detail modal](#detail-modals) is. Botanical
 name, form and family (linked to the Atlas filtered by them), common
-names, synonyms, summary, conditions, *Add to list*, and the actions bar
+names, synonyms, summary, conditions, and the actions bar
 (*Filter Atlas to this species*, *Print cut sheet*, *Entry as JSON*, *Add
 photo*, *Suggest an edit*, *Add field note*); the image gallery, pinned first, each
 with its credit and license; the description; a traits table grouped as
@@ -619,7 +554,7 @@ entered, not the region's planting as a whole; all from
 `plantDistribution`; and *Compare with another plant*, which opens the
 [compare page](#compare-page) with it);
 a small map of those projects, each sized by the quantity listed, as the
-map view draws the plant alone; Often planted with, when it is used: its companions,
+Atlas draws the plant alone; Often planted with, when it is used: its companions,
 each linked with the number of projects it shares (or a line saying none
 shares two yet); In palettes, the palettes whose lists ref it, by name;
 related plants (the same species and its cultivars and varieties); sources, each with its link, the fields it supports, the
@@ -640,8 +575,7 @@ string, `?plants=plant/a,plant/b` or `?regions=state:WA,county:53033`
 `lib/compare.ts`); a choice the reader makes writes it back. It fetches the
 index (for names) and `site/public/analysis.json` (for the figures) and
 computes them with the build's own functions (P3). It is reached from a
-plant page's Used on and from the map view's per-region view, and isn't in
-the top bar.
+plant page's Used on, and isn't in the top bar.
 
 - **Choosing.** *Two plants* or *Two regions*, then a first and a second
   picker: the plants listed by ref on any project, by name; or the regions
@@ -666,7 +600,7 @@ the top bar.
   both*, the plants listed in both with their figures in each, those on
   more projects on both sides first (or a line saying none is). Each
   region's figures are the per-region view's `regionSummary` for it alone.
-  The column heads link the map view filtered to the region.
+  The column heads link the Atlas filtered to the region ([v1 links](#v1-links)).
 - Every table has the same three equal columns, so the sides line up down
   the page; on a narrow screen a table scrolls sideways.
 
@@ -692,9 +626,7 @@ ecoregion as `geo.state` / `geo.ecoregion`, the rest as `project.*`); the
 links are built from the project's own index record, so each names a
 value the index offers. Below the facts, a small map shows the project's location. After
 the summary comes the compatibility panel, over the list alone, since a
-project states no site conditions. *Open in workspace*, under the
-actions bar, links the workspace's share URL for a copy of the list, with the
-project's location as the site's; the actions bar under the summary has
+project states no site conditions. The actions bar under the summary has
 *Use plant list as reference palette* and the [exports](#exports-and-print) (*Schedule as CSV*, *Print schedule*, *Entry as JSON*), then *Add photo* and *Suggest an edit*. A project card shows name,
 place and state, type, status, completion year, size in acres, and plant
 count (taxa plus unsourced names, D37).
@@ -703,21 +635,24 @@ count (taxa plus unsourced names, D37).
 
 Name, the place when its site has a location, summary, description, and
 site conditions (sun, moisture, and drainage, each value linked to the
-Library filtered by it, built from the palette's index record as a project
-page's facts are; a stated hardiness zone; the place); a palette with none
+Atlas's species that take it, as `plant.sun`, `plant.moisture`, or
+`plant.drainage`, which share the palette facets' vocabularies; built from
+the palette's index record as a project page's facts are; a stated
+hardiness zone; the place); a palette with none
 says it is checked only for whether its plants suit each other. A small map
 shows a located palette's point. The plant list is the project schedule
 (`Schedule` in `site/src/components/ui/`), with the quantity column only
-when a line has a quantity, with *Open in workspace* above it (the list and
-its site) and the same [exports](#exports-and-print) as a project page, and then the compatibility panel with the site's fit. A plant
-page has *Add to list* under its conditions, with *Print cut sheet* and
-*Entry as JSON*.
+when a line has a quantity, with *Open as reference palette in Atlas*
+(`/?palette=palette/<id>`) above it and the same
+[exports](#exports-and-print) as a project page, and then the compatibility
+panel with the site's fit. A plant page has *Print cut sheet* and *Entry
+as JSON*.
 
 ### Compatibility panel
 
 `CompatPanel` in `site/src/components/ui/`, rendered at build on project and
-palette pages from the entry's derived `compatibility`, and ready for the
-workspace. For each axis (sun, moisture, soil drainage, hardiness zone,
+palette pages and in the detail modals from the entry's derived
+`compatibility`. For each axis (sun, moisture, soil drainage, hardiness zone,
 water use) it gives a status in words (Shared, Conflict, No data), the
 sentences from `describeAxis` in `lib/compat-text.ts`, and a
 plant-by-value grid:
@@ -738,83 +673,10 @@ plant-by-value grid:
   the lowest to the highest the plants and the site reach (`gridColumns`).
   An axis no plant has data on shows its sentence and no grid (D55).
 
-### Workspace
-
-`/workspace/` is the `Workspace` island (`site/src/islands/Workspace.tsx`),
-a design tool for mocking up a plant list in the browser, with no account.
-The list model is `lib/workspace.ts`: a list's lines are palette list items
-and its site is a palette's `site`, so the build's `compatibility` takes
-them as they are.
-
-- **Lists:** kept in local storage (`plant-library:workspace`), several by
-  name: choose one, rename it, start a new one, or delete it. What storage
-  holds is cleaned on reading (vocabulary values, valid zones, refs and
-  short text only); a list is never dropped for its length. When the
-  browser refuses storage, a note says the list lasts only for the visit.
-- **Limit:** a list holds at most `listLimit` lines, four per species in
-  the library (`listLimit` in `lib/workspace.ts`; 1,880 for the prototype
-  plants), room for several sizes of every species (D69). An add that
-  would pass it (a plant, a name, *Add to list* with a project's or
-  palette's whole list, a CSV import, a share link) is refused whole, with
-  a message saying the list's size and the limit; at the limit the
-  workspace's Add buttons are off and a note says so.
-- **Share link:** `/workspace/?list=…`, the list's name, site, lines, and
-  grouping as URL-safe base64 of JSON. Opening one adds a copy as a new
-  list, cleaned the same way, unless it is over the limit, and drops the
-  parameter from the address.
-  Project and palette pages' *Open in workspace* links are such URLs, built
-  at build time.
-- **Plants:** search within the workspace (the Library's search, plants
-  only) with an Add button per hit, and a way to add the search text as a
-  name not in the library; *Add to list* on cards and plant pages. Each
-  line takes a quantity, size, spacing, and note (saved when a field is
-  left), moves up or down, and can be removed. *Group by form* shows the
-  lines under their forms (vocabulary order, names not in the library
-  last); reordering is off while grouped.
-- **Site:** sun, moisture, and soil drainage (several values each), a
-  hardiness zone (whole or half), and a location, clicked on a small map
-  (which shows the projects for context and the site as a palette point)
-  or entered as coordinates. The location gives the state and ecoregion,
-  found in the map's own states and ecoregions overlay files, fetched when
-  a location is first set; the zone isn't derived (D33).
-- **Feedback:** the plants' full entries (`data/plant/<id>.json`) are
-  fetched as they join the list. The summary gives taxa, names not in the
-  library, total quantity, native share for the site's state, and the mix
-  by form and by life cycle (`listSummary`); the bloom calendar counts the
-  plants in bloom per month and names the months nothing blooms in; and the
-  compatibility panel is `CompatPanel` over `compatibility` of the list and
-  the site.
-- **Plants that fit:** the plants the compatibility panel would pass
-  (`fitFilters`): on each axis the site's values where it states it,
-  otherwise the values the list's plants share. Shared values and the
-  site's sun, moisture, and drainage values combine as OR, as the
-  Library's filters do, since a plant accepting any one of them keeps a
-  value shared or has a place on the site. A whole site zone needs both its
-  halves, which the Library can't filter, so the workspace applies that
-  itself (`fitsEvery`, D69). Up to
-  twelve not already on the list are shown, each with an Add button, with
-  a link to all of them in the Library; when the workspace applied a
-  condition itself, the link opens the Library's filters and says how
-  many plants they give there. The companions of the plants already chosen come first, ranked
-  by their shared projects summed over the list's plants
-  (`companionScores`, `companionsFirst` in `lib/workspace.ts`), and are
-  marked "often planted with the list's plants"; the index carries each
-  plant's companions for this.
-
-- **Export:** *Schedule as CSV*, *Palette file (JSON)*, *Submit to
-  library* (the Submit palette form with the list filled in,
-  `/contribute/?form=add&type=palette&list=…`), *Print schedule*, and
-  *Print cut sheets* ([Exports and print](#exports-and-print)), with any
-  reason the palette file would fail validation listed beside them; and
-  *Import*, which opens a CSV plant schedule as a new list.
-
-`npm run a11y` checks the workspace empty and holding a fixture palette's
-list opened from its share link.
-
 ### Exports and print
 
-`lib/export.ts` holds the export rules, shared by the build, the
-workspace, and the tests (D57).
+`lib/export.ts` holds the export rules, shared by the build, the Atlas,
+the contribution forms, and the tests (D57).
 
 - **CSV plant schedule:** the columns *Botanical name* (without a trade
   name, as a schedule writes it), *Common name*, *Quantity*, *Size*,
@@ -823,30 +685,25 @@ workspace, and the tests (D57).
   with no common name. Text a spreadsheet would run as a formula gets a
   leading apostrophe, which reading takes off. `npm run build:index`
   writes each project's and palette's as `data/<type>/<id>.csv` beside its
-  stored entry; the workspace makes its own in the browser.
+  stored entry.
 - **Reading a CSV schedule** (`linesFromCsv`): the header names the
   columns in any order and case, and only *Botanical name* is required. A
   name the library holds (its botanical name, with its trade name, or a
   synonym, compared as validation compares them, `normalizeName`) becomes a
-  ref, any other stays text; values are cleaned as a share link's are. The workspace opens the
-  result as a new list.
+  ref, any other stays text; values are cleaned as a list URL's are.
 - **JSON:** an entry as stored is `data/<type>/<id>.json`, which every
-  detail page offers as *Entry as JSON*. A workspace list downloads as a
-  palette entry (`paletteEntry`): its id is the slug of its name, it is
-  dated today, text the library holds becomes a ref, an empty site is
-  left out, the summary is a placeholder to rewrite, and with
-  `fixturesOnly` on it is a fixture. `paletteProblems` names what would
-  still fail validation, which the workspace can know: the same plant
-  twice at one size, and a location outside the three states.
-- **Print view** (`/print/`, the `Print` island): `?list=…` (a share
-  link's list) prints its schedule, as a project page shows it, with its
+  detail page offers as *Entry as JSON*.
+- **A plant list in a URL** (`lib/plant-list.ts`): `?list=…` carries a
+  list's name, site, lines, and grouping as URL-safe base64 of JSON; what
+  it holds is cleaned on reading (vocabulary values, valid zones, refs and
+  short text only). The print view and the Submit palette form read it.
+- **Print view** (`/print/`, the `Print` island): `?list=…` (a list in
+  the URL) prints its schedule, as a project page shows it, with its
   site conditions and total; `?sheets=1&list=…` prints cut sheets of the
   plants on the list; `?plants=plant/a,…` prints those plants' (a plant
-  page's *Print cut sheet*); and `?sheets=1` with the Library's query
-  prints the cut sheets of its results' plants, in its order (the
-  Library's *Print cut sheets*, which the list view showed when the results
-  held a plant; with the list view gone, A6 links it from the Atlas
-  results). A cut sheet (`lib/cutsheet.ts`) gives the names, family,
+  page's *Print cut sheet*); and `?sheets=1` with a v1 Library query
+  prints the cut sheets of its results' plants, in its order (the v1
+  list view's *Print cut sheets*; the Atlas results don't link it yet). A cut sheet (`lib/cutsheet.ts`) gives the names, family,
   form, summary, the pinned image (else the first) with its credit and
   license, the traits as text in the plant page's groups, and every
   citation. At most `MAX_SHEETS` (100) are fetched; past that the page
@@ -876,7 +733,7 @@ a fixture (`meta.fixture: true`), as every prototype plant is
 ## Where the rules live
 
 `config/types.json` (facets, sorts, search fields), `lib/facets.ts`,
-`lib/filter.ts`, `lib/atlas-query.ts`, `lib/atlas-search.ts`, `lib/spatial.ts`, `lib/filter-tree.ts`, `lib/map-data.ts`, `lib/compat-text.ts`, `lib/workspace.ts`, `lib/export.ts`, `lib/cutsheet.ts`, `lib/build-data.ts`, `site/src/islands/Library.tsx`, `site/src/islands/Workspace.tsx`, `site/src/islands/Print.tsx`, `site/src/islands/Contribute.tsx`, `site/src/islands/Compare.tsx`, `lib/compare.ts`,
+`lib/filter.ts`, `lib/atlas-query.ts`, `lib/atlas-search.ts`, `lib/spatial.ts`, `lib/filter-tree.ts`, `lib/map-data.ts`, `lib/compat-text.ts`, `lib/plant-list.ts`, `lib/export.ts`, `lib/cutsheet.ts`, `lib/build-data.ts`, `site/src/islands/Atlas.tsx`, `site/src/islands/Print.tsx`, `site/src/islands/Contribute.tsx`, `site/src/islands/Compare.tsx`, `lib/compare.ts`,
 `site/src/pages/`, and the shared components in
 `site/src/components/ui/`, which both the pages and the island render.
 

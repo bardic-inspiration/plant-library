@@ -1,15 +1,14 @@
 /**
- * Exports of a plant list (spec: library.md, Exports): the CSV plant
- * schedule, read back as well as written, and a workspace list as a palette
- * entry. Pure functions, shared by the build (each project's and palette's
- * schedule file), the workspace, and the tests. Client-safe: no Node
- * imports.
+ * Exports of a plant list (docs/site.md, Exports and print): the CSV plant
+ * schedule, read back as well as written, and the print view's links. Pure
+ * functions, shared by the build (each project's and palette's schedule
+ * file), the Atlas, the contribution forms, and the tests. Client-safe: no
+ * Node imports.
  */
-import site from '../config/site.json' with { type: 'json' };
-import { botanicalName, fullName, normalizeName, slugify, type NameSegment } from './names';
-import { cleanLine, encodeList, SHARE_PARAM, type WorkspaceList } from './workspace';
+import { botanicalName, fullName, normalizeName, type NameSegment } from './names';
+import { cleanLine, encodeList, SHARE_PARAM, type PlantList } from './plant-list';
 import { url } from './site';
-import type { IndexRecord, NameParts, PaletteSite, PlantListItem } from './types';
+import type { IndexRecord, NameParts, PlantListItem } from './types';
 
 /** The schedule's columns, in order, as the CSV header names them. */
 export const CSV_COLUMNS = ['Botanical name', 'Common name', 'Quantity', 'Size', 'Spacing', 'Note'] as const;
@@ -209,85 +208,12 @@ export function linesFromCsv(text: string, names: NameIndex): CsvImport {
 }
 
 /** What a list to export as a palette holds. */
-export interface PaletteSource {
-  name: string;
-  site: PaletteSite;
-  lines: readonly PlantListItem[];
-}
-
-/** A palette entry's envelope with its data, as `content/palette/<id>.json` stores it. */
-export interface PaletteEntryFile {
-  type: 'palette';
-  id: string;
-  name: string;
-  summary: string;
-  data: { site?: PaletteSite; plantList: PlantListItem[] };
-  meta: { createdAt: string; revisedAt: string; method: 'manual'; fixture?: true };
-}
-
-/**
- * A workspace list as a palette entry that passes validation: its id is the
- * slug of its name, text the library holds as a plant becomes a ref, an
- * empty site is left out, and it is dated `date` (YYYY-MM-DD). With the
- * site's `fixturesOnly` on, as in this prototype, it is marked a fixture
- * (docs/workflow.md). The summary is a placeholder to rewrite before the
- * file is submitted.
- */
-export function paletteEntry(list: PaletteSource, date: string, names: NameIndex, fixturesOnly: boolean = site.fixturesOnly): PaletteEntryFile {
-  const name = list.name.trim() || 'Untitled palette';
-  const n = list.lines.length;
-  const data: PaletteEntryFile['data'] = { plantList: list.lines.map((l) => resolveLine(l, names)) };
-  if (Object.keys(list.site).length) data.site = list.site;
-  const entry: PaletteEntryFile = {
-    type: 'palette',
-    id: slugify(name).slice(0, 120).replace(/-+$/, '') || 'palette',
-    name,
-    summary: `A plant list of ${n} ${n === 1 ? 'line' : 'lines'} made in the workspace.`,
-    data: data.site ? { site: data.site, plantList: data.plantList } : data,
-    meta: { createdAt: date, revisedAt: date, method: 'manual' },
-  };
-  if (fixturesOnly) entry.meta.fixture = true;
-  return entry;
-}
-
-/**
- * Why a list's palette file would fail validation, as sentences for the
- * workspace to show beside the download: the same plant twice at the same
- * size (no size counts as one size), and a site location outside the three
- * states (`outside`, which the workspace knows from its state lookup).
- */
-export function paletteProblems(list: PaletteSource, names: NameIndex, label: (line: PlantListItem) => string, outside = false): string[] {
-  const out: string[] = [];
-  const seen = new Map<string, number>();
-  list.lines.forEach((raw, i) => {
-    const line = resolveLine(raw, names);
-    const plant = typeof line.plant === 'string' ? `text:${normalizeName(line.plant)}` : line.plant.ref;
-    const k = `${plant}\u0000${normalizeName(line.size ?? '')}`;
-    const prev = seen.get(k);
-    if (prev === undefined) seen.set(k, i);
-    else out.push(`Lines ${prev + 1} and ${i + 1} are both ${label(line)}${line.size ? ` at ${line.size}` : ' with no size'}; a palette lists a plant once per size.`);
-  });
-  if (outside && list.site.location) out.push('The site location is outside Washington, Oregon, and California; a palette’s location must be inside them.');
-  return out;
-}
-
-/** A file name for a download of the list: its name as a slug, with the extension. */
-export function fileName(name: string, ext: string): string {
-  return `${slugify(name).slice(0, 80).replace(/-+$/, '') || 'plant-list'}.${ext}`;
-}
-
-/** Today in local time as YYYY-MM-DD, the date format entries use. */
-export function today(now = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-}
-
 /** The print view's query parameters: `sheets` asks for cut sheets, `plants` names plants by key. */
 export const PRINT_SHEETS = 'sheets';
 export const PRINT_PLANTS = 'plants';
 
 /** The print view of a list: its schedule, or with `sheets` the cut sheets of the plants on it. */
-export function printListUrl(list: Pick<WorkspaceList, 'name' | 'site' | 'lines' | 'grouped'>, sheets = false): string {
+export function printListUrl(list: PlantList, sheets = false): string {
   return `${url('print/')}?${sheets ? `${PRINT_SHEETS}=1&` : ''}${SHARE_PARAM}=${encodeList(list)}`;
 }
 
