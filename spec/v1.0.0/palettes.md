@@ -124,11 +124,19 @@ project `P` (with quantities `q_P(s)`).
      with a crisp text badge (`In palette`) on species belonging to `S_R` so
      the user can spot both core palette species and common non-palette
      companions used alongside them.
-4. **Project detail modal (while a palette filter is active):**
-   - Adds a compact **Palette comparison** summary above the schedule showing
-     the match percentage and fraction, a collapsible list of palette species
-     missing from the project, and an inline `In palette` badge on shared rows
-     ([details.md](details.md#palette-comparison-in-project-modals)).
+4. **Project detail modal (while a palette filter is active):** the
+   [Project modal](../../docs/site.md#detail-modals) gains a palette
+   comparison, built here (moved from `details.md` when A4 built the rest
+   of the modals, #109):
+   - A compact comparison bar sits directly above the plant schedule showing
+     the project's match percentage and exact fraction
+     ([percent-of-palette matching](#percent-of-palette-matching)).
+   - **Missing from project:** a collapsible list of reference palette
+     species absent from this project (clickable to inspect each plant in
+     place, `data-detail`).
+   - **Schedule highlights:** rows whose species belong to the reference
+     palette carry a crisp `In palette` badge (text label, never color
+     alone).
 5. **Map display:**
    - Only projects meeting the threshold appear on the map (in Pins or
      Halftone mode).

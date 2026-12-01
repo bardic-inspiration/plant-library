@@ -1,27 +1,23 @@
 ---
 import Base from '../../layouts/Base.astro';
-import FieldNotes from '../../components/FieldNotes.astro';
 import { PlantName } from '../../components/ui/PlantName';
-import { BloomStrip, Swatch } from '../../components/ui/BloomStrip';
 import { Conditions } from '../../components/ui/Conditions';
-import { buildData, type BuiltEntry } from '../../../../lib/build-data';
-import { plantDistribution } from '../../../../lib/analysis';
-import { nameSegments, fullName } from '../../../../lib/names';
-import { formatMetric, formatMonths, formatRange } from '../../../../lib/format';
-import { formatZoneRange } from '../../../../lib/zones';
-import { renderMarkdown } from '../../../../lib/markdown';
-import { renderCitation } from '../../../../lib/citation';
-import { url } from '../../../../lib/site';
+import { buildData } from '../../../../lib/build-data';
+import { plantView } from '../../../../lib/detail-view';
 import MapView from '../../islands/MapView.tsx';
 import { AddToList } from '../../components/ui/AddToList';
-import ContributeLinks from '../../components/ContributeLinks.astro';
-import { printPlantsUrl } from '../../../../lib/export';
-import { compareUrl } from '../../../../lib/compare';
-import { libraryUrl, mapUrl } from '../../../../lib/filter';
-import { detailFeatures, featureBounds } from '../../../../lib/map-data';
-import { label } from '../../lib/vocab';
-import { traitLabel } from '../../lib/traits';
-import type { PlantData, PlantDerived, ProjectData, ProjectDerived } from '../../../../lib/types';
+import {
+  ActionsBar,
+  DLink,
+  FieldNotesSection,
+  PlantCompanions,
+  PlantGallery,
+  PlantRelated,
+  PlantSources,
+  PlantTraits,
+  PlantUsedOn,
+  Prose,
+} from '../../components/ui/DetailView';
 
 export function getStaticPaths() {
   return buildData()
@@ -31,339 +27,43 @@ export function getStaticPaths() {
 
 const { key } = Astro.props as { key: string };
 const data = buildData();
-const b = data.byKey.get(key)!;
-const d = b.entry.data as unknown as PlantData;
-const dv = b.derived as unknown as PlantDerived;
-const { sources: registry } = data.library.config;
+// Every fact on the page comes from the plant's detail view, which the Atlas's detail modal renders too (lib/detail-view.ts, P3).
+const view = plantView(key, data);
 const { listLimit } = data.index;
-const resolve = (k: string) => {
-  const t = data.byKey.get(k);
-  return t ? { name: t.name, url: url(`${k}/`) } : undefined;
-};
-const filterUrl = (facet: string, value: string) => `${url()}?${new URLSearchParams({ [`plant.${facet}`]: value })}`;
-
-const images = [...(d.images ?? [])].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)));
-const licenses = new Map((data.library.config.vocab.license as { id: string; label: string; url?: string }[]).map((l) => [l.id, l]));
-
-// Which traits rest only on a staff observation, and which field notes speak to a trait.
-const staffOnly = new Set<string>();
-for (const c of d.sources) if (registry[c.source]?.kind === 'professional') for (const f of c.fields) staffOnly.add(f);
-const notesFor = (trait: string) => (b.entry.fieldNotes ?? []).filter((n) => n.trait === trait || n.trait?.startsWith(`${trait}.`));
-
-// Related names: the species and its cultivars and varieties link to each other.
-const sameSpecies = (o: BuiltEntry) => {
-  const od = o.entry.data as unknown as PlantData;
-  return o.key !== key && o.entry.type === 'plant' && od.genus === d.genus && od.species === d.species && Boolean(d.species);
-};
-const relatives = data.entries.filter(sameSpecies);
-
-type Row = { trait: string; label: string; html?: string; text?: string; links?: { text: string; href: string }[]; extra?: string };
-const valueLinks = (facet: string, list: string, values?: string[]) => (values ?? []).map((v) => ({ text: label(list, v), href: filterUrl(facet, v) }));
-const groups: { title: string; rows: Row[] }[] = [
-  {
-    title: 'Size and habit',
-    rows: [
-      { trait: 'form', label: 'Form', links: valueLinks('form', 'form', [d.form]) },
-      { trait: 'lifeCycle', label: 'Life cycle', links: valueLinks('lifeCycle', 'lifeCycle', d.lifeCycle ? [d.lifeCycle] : []) },
-      { trait: 'foliage', label: 'Foliage', links: valueLinks('foliage', 'foliage', d.foliage ? [d.foliage] : []) },
-      { trait: 'height', label: 'Height', text: d.height && `${formatRange(d.height)} (${formatMetric(d.height)})` },
-      { trait: 'spread', label: 'Spread', text: d.spread && `${formatRange(d.spread)} (${formatMetric(d.spread)})` },
-      { trait: 'growthRate', label: 'Growth rate', text: d.growthRate && label('growthRate', d.growthRate) },
-      ...(dv.sizeClass ? [{ trait: 'sizeClass', label: 'Size class', links: [{ text: label('sizeClass', dv.sizeClass), href: filterUrl('sizeClass', dv.sizeClass) }] }] : []),
-    ],
-  },
-  {
-    title: 'Site',
-    rows: [
-      { trait: 'sun', label: 'Sun', links: valueLinks('sun', 'sun', d.sun) },
-      { trait: 'moisture', label: 'Moisture', links: valueLinks('moisture', 'moisture', d.moisture) },
-      { trait: 'soil.texture', label: 'Soil texture', links: valueLinks('texture', 'soilTexture', d.soil?.texture) },
-      { trait: 'soil.drainage', label: 'Soil drainage', links: valueLinks('drainage', 'soilDrainage', d.soil?.drainage) },
-      { trait: 'soil.ph', label: 'Soil pH', text: d.soil?.ph && formatRange(d.soil.ph, '') },
-      { trait: 'hardiness', label: 'Hardiness', text: d.hardiness && `USDA ${formatZoneRange(d.hardiness)}` },
-      { trait: 'waterUse', label: 'Water use', links: valueLinks('waterUse', 'waterUse', d.waterUse ? [d.waterUse] : []) },
-      { trait: 'tolerates', label: 'Tolerates', links: valueLinks('tolerates', 'tolerates', d.tolerates) },
-    ],
-  },
-  {
-    title: 'Seasonal interest',
-    rows: [
-      { trait: 'bloom.months', label: 'Bloom period', text: formatMonths(d.bloom?.months) },
-      { trait: 'bloom.colors', label: 'Bloom color', links: valueLinks('bloomColor', 'bloomColor', d.bloom?.colors) },
-      { trait: 'fallColor', label: 'Fall color', links: valueLinks('fallColor', 'fallColor', d.fallColor) },
-      { trait: 'fruit', label: 'Fruit', text: d.fruit },
-    ],
-  },
-  {
-    title: 'Ecology',
-    rows: [
-      {
-        trait: 'nativeRange',
-        label: 'Native status',
-        links: dv.nativeStatus ? [{ text: label('nativeStatus', dv.nativeStatus), href: filterUrl('nativeStatus', dv.nativeStatus) }] : [],
-      },
-      {
-        trait: 'nativeRange',
-        label: 'Native to',
-        links: valueLinks('nativeTo', 'state', d.nativeRange?.states),
-        extra: d.nativeRange && d.nativeRange.states.length === 0 ? 'None of Washington, Oregon, and California' : undefined,
-      },
-      {
-        trait: 'wetlandIndicator',
-        label: 'Wetland indicator',
-        links: Object.entries(d.wetlandIndicator ?? {}).map(([r, v]) => ({ text: `${label('wetlandRegion', r)}: ${label('wetlandRating', v)} (${v})`, href: filterUrl('wetland', `${r}:${v}`) })),
-      },
-      { trait: 'wildlife', label: 'Wildlife', links: valueLinks('wildlife', 'wildlife', d.wildlife) },
-    ],
-  },
-  { title: 'Uses', rows: [{ trait: 'uses', label: 'Uses', links: valueLinks('uses', 'uses', d.uses) }] },
-];
-const shown = groups.map((g) => ({ ...g, rows: g.rows.filter((r) => r.text || r.html || r.links?.length || r.extra) })).filter((g) => g.rows.length);
-// Used on: the projects whose lists include it by ref, with the quantity listed and the year, then totals by state.
-const number = new Intl.NumberFormat('en-US');
-const usedOn = (dv.use?.projects ?? []).map((k) => {
-  const p = data.byKey.get(k)!;
-  const pd = p.entry.data as unknown as ProjectData;
-  const pv = p.derived as unknown as ProjectDerived & { placeName: string };
-  const quantity = pd.plantList.filter((i) => typeof i.plant !== 'string' && i.plant.ref === key).reduce((n, i) => n + (i.quantity ?? 0), 0);
-  const year = pv.completedYear === undefined ? '' : String(pv.completedYear);
-  const when = pd.status === 'proposed' ? (year ? `${year} (proposed)` : 'Proposed') : year;
-  return { key: k, name: p.name, place: pv.placeName, state: pv.geo.state, quantity, when };
-}).sort((x, y) => y.when.localeCompare(x.when) || x.name.localeCompare(y.name));
-// Totals by state and by completion year, each with its sample size (lib/analysis.ts).
-const dist = plantDistribution(key, data.projects, d);
-const projectCount = (n: number) => (n === 1 ? '1 project' : `${n} projects`);
-const byState = dist.byState.map((t) => ({
-  ...t,
-  name: label('state', t.id),
-  href: libraryUrl({ 'plant.usedInState': [t.id] }),
-  map: mapUrl({ 'plant.usedInState': [t.id] }),
-}));
-const listNames = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`);
-const outside = listNames(dist.outsideNativeRange.map((st) => label('state', st)));
-const nativeTo = d.nativeRange?.states.length ? listNames(d.nativeRange.states.map((st) => label('state', st))) : undefined;
-// Often planted with: the plants sharing two or more of its projects (derived companions).
-const companionList = (dv.companions ?? []).map((c) => {
-  const t = data.byKey.get(c.plant)!;
-  return { key: c.plant, parts: nameSegments(t.entry.data as unknown as PlantData), projects: c.projects };
-});
-// A small map of the projects it is used on, each sized by the quantity listed.
-// The palettes whose lists name this plant by ref, by name.
-const inPalettes = b.refBy.filter((k) => k.startsWith('palette/')).map((k) => data.byKey.get(k)!).sort((x, y) => x.name.localeCompare(y.name));
-const usedFeatures = detailFeatures(key, data.index.records);
-const usedFit = featureBounds(usedFeatures);
-const bloomLabel = dv.bloomMonthList ? `Bloom calendar: ${formatMonths(d.bloom?.months)}` : '';
+const map = view.usedOn?.map;
 ---
-<Base title={fullName(d)} description={b.entry.summary}>
-  <article class="plant" data-form={d.form}>
+<Base title={view.name} description={view.summary}>
+  <article class="plant detail-view" data-form={view.form}>
     <header class="plant-head">
       <p class="label kicker">
-        <a href={filterUrl('form', d.form)}>{label('form', d.form)}</a> ·
-        <a href={filterUrl('family', d.family)}>{d.family}</a>
+        <DLink link={view.kicker[0]} class="kicker-link" /> · <DLink link={view.kicker[1]} class="kicker-link" />
       </p>
-      <h1><PlantName parts={nameSegments(d)} /></h1>
-      <p class="common-names">{d.commonNames.join(', ')}</p>
-      {d.synonyms?.length ? <p class="synonyms">Also sold or published as {d.synonyms.map((s, i) => <>{i ? ', ' : ''}<i>{s}</i></>)}</p> : null}
-      <p class="summary">{b.entry.summary}</p>
-      <Conditions sun={d.sun} moisture={d.moisture} />
-      <AddToList client:only="preact" entry={key} name={fullName(d)} limit={listLimit} />
-      <p class="list-actions">
-        <a class="workspace-link" href={printPlantsUrl([key])}>Print cut sheet</a>
-        <a class="workspace-link" href={url(`data/${key}.json`)} download={`${b.entry.id}.json`}>Entry as JSON</a>
-      </p>
-      <ContributeLinks target={key} />
+      <h1><PlantName parts={view.parts} /></h1>
+      <p class="common-names">{view.commonNames.join(', ')}</p>
+      {view.synonyms.length ? <p class="synonyms">Also sold or published as {view.synonyms.map((s, i) => <>{i ? ', ' : ''}<i>{s}</i></>)}</p> : null}
+      <p class="summary">{view.summary}</p>
+      <Conditions sun={view.sun} moisture={view.moisture} />
+      <AddToList client:only="preact" entry={key} name={view.name} limit={listLimit} />
+      <ActionsBar actions={view.actions} contribute={view.contribute} />
     </header>
 
-    {images.length > 0 && (
-      <section class="gallery" aria-label="Images">
-        <ul role="list">
-          {images.map((img) => (
-            <li>
-              <figure>
-                <img src={url(img.file)} alt={img.alt} loading="lazy" decoding="async" />
-                <figcaption>
-                  {label('imageShows', img.shows)}. {img.credit},{' '}
-                  {licenses.get(img.license)?.url ? <a href={licenses.get(img.license)!.url}>{licenses.get(img.license)!.label}</a> : licenses.get(img.license)?.label ?? img.license}
-                  {img.sourceUrl && <>, <a href={img.sourceUrl}>source</a></>}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <PlantGallery view={view} />
+    <Prose html={view.descriptionHtml} />
+    <PlantTraits view={view} level={2} />
+    <PlantUsedOn view={view} level={2} />
+    {map && (
+      <div class="used-map">
+        <MapView client:only="preact" compact features={map.features} fit={map.fit} layerList={false} label={map.label} />
+      </div>
     )}
-
-    {b.entry.description && <section class="prose" set:html={renderMarkdown(b.entry.description, resolve)} />}
-
-    <section aria-labelledby="traits-heading">
-      <h2 id="traits-heading">Traits</h2>
-      {shown.length === 0 && <p>No traits are sourced yet.</p>}
-      {shown.map((g) => (
-        <div class="trait-group">
-          <h3>{g.title}</h3>
-          {g.title === 'Seasonal interest' && bloomLabel && (
-            <p class="bloom-calendar"><BloomStrip months={dv.bloomMonthList} colors={d.bloom?.colors} label={bloomLabel} /></p>
-          )}
-          <div class="table-scroll">
-            <table class="traits">
-              <tbody>
-                {g.rows.map((r) => (
-                  <tr>
-                    <th scope="row">{r.label}</th>
-                    <td>
-                      {r.text}
-                      {r.links?.map((l, i) => (
-                        <>
-                          {i ? ', ' : ''}
-                          {r.trait === 'bloom.colors' ? <a href={l.href}><Swatch color={d.bloom!.colors![i]} label={l.text} /></a> : <a href={l.href}>{l.text}</a>}
-                        </>
-                      ))}
-                      {r.extra}
-                      {staffOnly.has(r.trait) && <span class="own"> (our staff's observation)</span>}
-                      {notesFor(r.trait).map((n) => (
-                        <p class="trait-note">
-                          <span class="label">Field note</span> <span set:html={renderMarkdown(n.note, resolve, true)} /> — {n.author.name}, {n.date}
-                        </p>
-                      ))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ))}
-    </section>
-
-    {usedOn.length > 0 && (
-      <section aria-labelledby="used-heading">
-        <h2 id="used-heading">Used on</h2>
-        <div class="table-scroll" role="region" aria-label="Projects using this plant" tabindex="0">
-          <table class="used-on">
-            <thead>
-              <tr>
-                <th scope="col">Project</th>
-                <th scope="col">Place</th>
-                <th scope="col" class="num">Quantity</th>
-                <th scope="col">Year</th>
-              </tr>
-            </thead>
-            <tbody>
-              {usedOn.map((u) => (
-                <tr>
-                  <th scope="row"><a href={url(`${u.key}/`)}>{u.name}</a></th>
-                  <td>{u.place}</td>
-                  <td class="num">{number.format(u.quantity)}</td>
-                  <td>{u.when}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {usedFit && (
-          <div class="used-map">
-            <MapView client:only="preact" compact features={usedFeatures} fit={usedFit} layerList={false} label={`Map of the projects using ${fullName(d)}`} />
-          </div>
-        )}
-        <h3 class="used-totals-heading">By state</h3>
-        <ul class="used-totals" role="list">
-          {byState.map((t) => (
-            <li><a href={t.href}>{t.name}</a> <a class="map-link" href={t.map} aria-label={`${t.name} on the map`}>on the map</a>: {projectCount(t.projects)}, {number.format(t.quantity)} plants</li>
-          ))}
-        </ul>
-        {outside && (
-          <p class="used-note">
-            Used in {outside}, outside its native range{nativeTo ? ` (${nativeTo})` : ', which takes in none of the three states'}.
-          </p>
-        )}
-        <h3 class="used-totals-heading">By completion year</h3>
-        <ul class="used-totals" role="list">
-          {dist.byYear.map((t) => (
-            <li>{t.id}: {projectCount(t.projects)}, {number.format(t.quantity)} plants</li>
-          ))}
-          {dist.undated.projects > 0 && <li>No completion date: {projectCount(dist.undated.projects)}, {number.format(dist.undated.quantity)} plants</li>}
-        </ul>
-        <p class="sample muted">
-          From {projectCount(dist.projects)} in the library. These figures reflect the projects entered, not the region's planting as a whole.
-        </p>
-        <p><a href={compareUrl({ kind: 'plants', sides: [key, undefined] })}>Compare with another plant</a></p>
-      </section>
-    )}
-
-    {usedOn.length > 0 && (
-      <section aria-labelledby="companions-heading">
-        <h2 id="companions-heading">Often planted with</h2>
-        {companionList.length ? (
-          <ul class="companions" role="list">
-            {companionList.map((c) => (
-              <li><a href={url(`${c.key}/`)}><PlantName parts={c.parts} /></a>: on {c.projects} of the same projects</li>
-            ))}
-          </ul>
-        ) : (
-          <p>No plant shares two or more of its projects yet.</p>
-        )}
-        <p class="sample muted">Plants listed with it on at least two projects, most shared first; from the projects entered in the library.</p>
-      </section>
-    )}
-
-    {inPalettes.length > 0 && (
-      <section aria-labelledby="palettes-heading">
-        <h2 id="palettes-heading">In palettes</h2>
-        <ul>
-          {inPalettes.map((p) => (
-            <li><a href={url(`${p.key}/`)}>{p.name}</a></li>
-          ))}
-        </ul>
-      </section>
-    )}
-
-    {relatives.length > 0 && (
-      <section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related plants</h2>
-        <ul>
-          {relatives.map((r) => (
-            <li><a href={url(`${r.key}/`)}><PlantName parts={nameSegments(r.entry.data as unknown as PlantData)} /></a></li>
-          ))}
-        </ul>
-      </section>
-    )}
-
-    <section aria-labelledby="sources-heading">
-      <h2 id="sources-heading">Sources</h2>
-      <ul class="sources" role="list">
-        {d.sources.map((c) => {
-          const src = registry[c.source];
-          return (
-            <li>
-              <p class="source-name">
-                {c.url ? <a href={c.url}>{src.name}</a> : src.name}
-                {src.restriction === 'non-commercial' && <span class="badge badge-plain">Non-commercial</span>}
-              </p>
-              <p class="muted">Supports: {c.fields.map(traitLabel).join(', ')}. Accessed {c.accessed}.</p>
-              <p class="citation">{renderCitation(src, c)}</p>
-            </li>
-          );
-        })}
-      </ul>
-      {d.furtherReading?.length ? (
-        <>
-          <h3>Further reading</h3>
-          <ul>{d.furtherReading.map((f) => <li><a href={f.url}>{f.title}</a></li>)}</ul>
-        </>
-      ) : null}
-    </section>
-
-    <FieldNotes notes={b.entry.fieldNotes ?? []} data={data} />
+    <PlantCompanions view={view} level={2} />
+    <PlantRelated view={view} level={2} />
+    <PlantSources view={view} level={2} />
+    <FieldNotesSection notes={view.fieldNotes} level={2} />
   </article>
 </Base>
 
 <style>
-  .plant {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
-  }
-
   .plant-head {
     display: flex;
     flex-direction: column;
@@ -372,125 +72,7 @@ const bloomLabel = dv.bloomMonthList ? `Bloom calendar: ${formatMonths(d.bloom?.
     border-block-end: var(--line-focus) solid var(--accent);
   }
 
-  .kicker a {
+  .kicker :global(.kicker-link) {
     text-decoration: none;
-  }
-
-  .common-names {
-    font-size: var(--size-h3);
-    font-weight: var(--weight-strong);
-  }
-
-  .synonyms,
-  .citation {
-    font-size: var(--size-small);
-  }
-
-  .gallery ul {
-    display: flex;
-    gap: var(--space-md);
-    overflow-x: auto;
-  }
-
-  .gallery figure {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xxs);
-  }
-
-  .gallery img {
-    block-size: var(--gallery-height);
-    inline-size: auto;
-    max-inline-size: none;
-    border: var(--border);
-  }
-
-  .gallery figcaption {
-    font-size: var(--size-label);
-    max-inline-size: var(--measure);
-  }
-
-  h2 {
-    font-size: var(--size-h3);
-    padding-block-end: var(--space-xs);
-    border-block-end: var(--border);
-    margin-block-end: var(--space-md);
-  }
-
-  .trait-group + .trait-group {
-    margin-block-start: var(--space-lg);
-  }
-
-  .trait-group h3 {
-    font-size: var(--size-label);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    margin-block-end: var(--space-xs);
-  }
-
-  .traits {
-    inline-size: var(--full);
-    max-inline-size: var(--measure);
-  }
-
-  .traits th {
-    inline-size: 35%;
-  }
-
-  .used-on {
-    inline-size: var(--full);
-    max-inline-size: var(--measure);
-  }
-
-  .num {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .used-map {
-    margin-block-start: var(--space-md);
-  }
-
-  .map-link {
-    font-size: var(--size-small);
-  }
-
-  .used-totals-heading {
-    font-size: var(--size-label);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    margin-block: var(--space-md) var(--space-xs);
-  }
-
-  .used-note,
-  .sample {
-    font-size: var(--size-small);
-    margin-block-start: var(--space-xs);
-  }
-
-  .bloom-calendar {
-    margin-block-end: var(--space-xs);
-  }
-
-  .own,
-  .trait-note {
-    font-size: var(--size-small);
-  }
-
-  .trait-note {
-    margin-block-start: var(--space-xxs);
-  }
-
-  .sources {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-md);
-  }
-
-  .source-name {
-    display: flex;
-    gap: var(--space-xs);
-    align-items: center;
-    font-weight: var(--weight-strong);
   }
 </style>

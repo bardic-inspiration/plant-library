@@ -22,15 +22,15 @@ import './detail-modal.css';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
-type Load = { status: 'loading' } | { status: 'ready'; entry: Entry } | { status: 'error'; message: string };
+type Load<T> = { status: 'loading' } | { status: 'ready'; entry: T } | { status: 'error'; message: string };
 
 /** The full entry for a key: at once when cached, else loading, then ready or failed; `retry` loads again. */
-export function useEntry(loader: EntryLoader, key: string): [Load, () => void] {
-  const initial = (): Load => {
+export function useEntry<T>(loader: EntryLoader<T>, key: string): [Load<T>, () => void] {
+  const initial = (): Load<T> => {
     const entry = loader.peek(key);
     return entry ? { status: 'ready', entry } : { status: 'loading' };
   };
-  const [load, setLoad] = useState<Load>(initial);
+  const [load, setLoad] = useState<Load<T>>(initial);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
@@ -106,20 +106,22 @@ function Skeleton() {
   );
 }
 
-export interface DetailModalProps {
+export interface DetailModalProps<T = Entry> {
   /** The entry shown, `plant/<id>` or `project/<id>`. */
   detailKey: string;
   /** Its index record, for the header before the entry loads. */
   record?: IndexRecord;
-  loader: EntryLoader;
+  loader: EntryLoader<T>;
   onClose: () => void;
+  /** After a step inside the modal, the entry it came from: a Back link at the body's top returns to it. */
+  back?: { name: string; onBack: () => void };
   /** Where focus goes when the modal closes: the row, link, or control that opened it. */
   returnFocus?: () => HTMLElement | null | undefined;
   /** The body, once the full entry has loaded. */
-  children: (entry: Entry) => ComponentChildren;
+  children: (entry: T) => ComponentChildren;
 }
 
-export function DetailModal({ detailKey, record, loader, onClose, returnFocus, children }: DetailModalProps) {
+export function DetailModal<T = Entry>({ detailKey, record, loader, onClose, back, returnFocus, children }: DetailModalProps<T>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -205,6 +207,13 @@ export function DetailModal({ detailKey, record, loader, onClose, returnFocus, c
           </div>
         </header>
         <div class="detail-body" ref={body}>
+          {back && (
+            <nav class="detail-breadcrumb" aria-label="Breadcrumb">
+              <button type="button" class="detail-back link-button" onClick={back.onBack}>
+                <span aria-hidden="true">← </span>Back to {back.name}
+              </button>
+            </nav>
+          )}
           {load.status === 'loading' && <Skeleton />}
           {load.status === 'error' && (
             <div class="detail-error" role="alert">

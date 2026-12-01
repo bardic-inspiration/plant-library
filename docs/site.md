@@ -39,7 +39,9 @@ matches list text to plants as validation does. It also holds
 builds pages for are indexed (`hasPages`, D35); projects and palettes are,
 with their card fields. Full entries
 of every type are at
-`site/public/data/<type>/<id>.json`, for later exports and the workspace.
+`site/public/data/<type>/<id>.json`, for later exports and the workspace;
+each plant's and project's detail view, which its modal loads, is beside it
+as `<id>.view.json` ([Detail modals](#detail-modals)).
 
 ### Atlas
 
@@ -258,15 +260,65 @@ filters, and panel scroll as they were.
   isn't a plant or project key is ignored. `detail` isn't a result
   parameter: opening or closing the modal never re-runs the query.
 - **Loading** (P10): the header draws at once from the index record; the
-  body waits for the full entry, `data/<type>/<id>.json`, fetched only
-  when a modal opens and kept in memory for the session, so reopening an
-  entry is instant. While it loads, a skeleton stands in (`aria-busy`);
-  if it fails, an alert says so with *Retry* and a link to the full page.
-  A failed load isn't cached.
-- **Body:** for now, the entry's summary, then a plant's projects (*Used
-  on*) or a project's plant list, each name opening that entry in place
-  (`DetailSummary`); names a project lists that the library doesn't hold
-  are plain text.
+  body waits for the entry's detail view, `data/<type>/<id>.view.json`
+  (below), fetched only when a modal opens and kept in memory for the
+  session, so reopening an entry is instant. While it loads, a skeleton
+  stands in (`aria-busy`); if it fails, an alert says so with *Retry* and a
+  link to the full page. A failed load isn't cached.
+- **One source with the standalone pages** (P3, D81): `lib/detail-view.ts`
+  builds a plant's or project's detail view (`plantView`, `projectView`):
+  every fact the detail shows, formatted once (labels, units, totals,
+  links), as plain JSON. The [plant](#plant-page) and
+  [project](#project-page) pages render it at build, and `build:index`
+  writes it beside the entry for the modal. Both render it through the same
+  section components (`site/src/components/ui/DetailView.tsx`: the actions
+  bar, gallery, traits, Used on, companions, sources, facts, schedule, list
+  summary, compatibility, field notes), so a figure or its wording can't
+  differ between the modal and *Open in new tab*. *Entry as JSON* still
+  downloads the entry as stored, `data/<type>/<id>.json`.
+- **Links in a detail** carry their standalone `href` and, for the modal,
+  one of two data attributes. `data-detail` (a project a plant is used on,
+  a companion, a related plant, a schedule or compatibility plant, a field
+  note's project) opens that entry in place. `data-atlas` (a trait or fact
+  value, a state total, *Filter Atlas to this species*, *Use plant list as
+  reference palette*) holds an Atlas action as a query string
+  (`atlasParams` in `lib/atlas-query.ts`); its `href` is `/` with that query.
+  In the modal a plain click on an action closes the modal, going back as
+  *Close* does, then merges the action into the Atlas it lands on
+  (`mergeAtlasParams`) as a new history entry, so the map, the other
+  filters, and the panels' scroll stay, and Back returns to the Atlas as
+  it was before the action. Merging adds: a species joins the selection, a
+  value joins its filter (one already checked stays), and `palette` is set.
+- **Back breadcrumb:** after a step inside the modal, the body starts with
+  *← Back to {entry}*, the entry the step came from (kept in
+  `history.state`), which goes back one entry as Back does.
+- **Plant modal:** the actions bar (*Filter Atlas to this species*, *Print
+  cut sheet*, *Entry as JSON*, then *Add photo*, *Suggest an edit*, *Add
+  field note*); the other common names, synonyms, summary, and
+  conditions; the gallery; the description; *Used on* with its compact map
+  (the [plant page's](#plant-page) figures: projects, quantities, years,
+  totals by state, each state opening the Atlas on the species in that
+  state, the outside-native-range note, totals by completion year);
+  *Often planted with*; the traits table; in palettes and related plants;
+  sources and further reading; field notes. Its sections are `h3`s under
+  the modal's `h2` title.
+- **Project modal:** the actions bar (*Use plant list as reference
+  palette*, *Schedule as CSV*, *Print schedule*, *Entry as JSON*, then *Add
+  photo*, *Suggest an edit*); summary and description; the facts table
+  (State and Ecoregion set `geo.state` / `geo.ecoregion`; architect,
+  client, type, status, place, and county set their `project.*` filter);
+  the location map; the plant schedule, each plant opening in place; the
+  list summary; the compatibility panel; field notes. *Use plant list as
+  reference palette* writes `palette=project/<id>`; the Reference palette
+  filter that reads it is A5 (`spec/v1.0.0/palettes.md`).
+- **Checks:** `tests/detail-modal-dom.test.ts` and
+  `tests/detail-view.test.ts`; `npm run e2e` opens modals from both panels,
+  the Pins popover, and a halftone cell, steps into a schedule species and
+  back, closes, and requires the exact URL, the panel's scroll, and no page
+  load; compares a Plant modal's traits, sources, and usage figures with its
+  standalone page; and applies each kind of Atlas action. `npm run a11y`
+  checks an open Plant modal (over `geo.state=WA`, as a shared URL gives
+  it) and an open Project modal at 1280×800 and 360×740.
 
 ### Library (v1)
 
@@ -442,16 +494,21 @@ use*, and checks its legend and the per-region view.
 
 ### Plant page
 
-Botanical name, form and family (linked to the filtered Library), common
-names, synonyms, summary, conditions; the image gallery, pinned first, each
+Rendered from the plant's detail view (`plantView` in
+`lib/detail-view.ts`), as its [detail modal](#detail-modals) is. Botanical
+name, form and family (linked to the Atlas filtered by them), common
+names, synonyms, summary, conditions, *Add to list*, and the actions bar
+(*Filter Atlas to this species*, *Print cut sheet*, *Entry as JSON*, *Add
+photo*, *Suggest an edit*, *Add field note*); the image gallery, pinned first, each
 with its credit and license; the description; a traits table grouped as
 Size and habit, Site, Seasonal interest (with a bloom calendar), Ecology,
-and Uses, with every value linked to the Library filtered by it, a marker
+and Uses, with every value linked to the Atlas filtered by it, a marker
 on any value resting on a staff observation, and field notes shown beside
 the trait they address; Used on, when a project lists it by ref (each
 project with its place, the quantity listed, and its completion year,
 "(proposed)" when proposed, most recent first, then totals of projects and
-plants by state, each state linked to the Library filtered by *Used in*, a
+plants by state, each state linked to the Atlas on this species in that
+state (`?species=plant/<id>&geo.state=<code>`), a
 note naming the states it is used in outside its native range, totals by
 completion year with the projects that have no date, and the number of
 projects behind the figures, with the note that they reflect the projects
@@ -459,15 +516,15 @@ entered, not the region's planting as a whole; all from
 `plantDistribution`; and *Compare with another plant*, which opens the
 [compare page](#compare-page) with it);
 a small map of those projects, each sized by the quantity listed, as the
-map view draws the plant alone, and each state also offering the same
-filter on the map; Often planted with, when it is used: its companions,
+map view draws the plant alone; Often planted with, when it is used: its companions,
 each linked with the number of projects it shares (or a line saying none
 shares two yet); In palettes, the palettes whose lists ref it, by name;
 related plants (the same species and its cultivars and varieties); sources, each with its link, the fields it supports, the
 access date, and its citation; further reading; and field notes.
 
-Field notes close a plant, project, or palette page alike (`FieldNotes.astro`
-in `site/src/components/`): each with its topic (and trait, on a plant), the
+Field notes close a plant, project, or palette page alike
+(`FieldNotesSection` in `site/src/components/ui/DetailView.tsx`, from
+`fieldNoteViews`; `FieldNotes.astro` for a palette page): each with its topic (and trait, on a plant), the
 note, the author's name and role, the date, and the state and project it
 comes from, the project linked to its page.
 
@@ -515,7 +572,8 @@ two states.
 
 ### Project page
 
-Name, place and state ("Portland, OR": the place, else the county, named from
+Rendered from the project's detail view (`projectView` in
+`lib/detail-view.ts`), as its [detail modal](#detail-modals) is. Name, place and state ("Portland, OR": the place, else the county, named from
 the boundary layers), summary, a facts table (landscape architect, client,
 type, size, construction budget, cost per acre, status, completion, place,
 county, state, ecoregion; a fact the entry leaves blank, as every fixture
@@ -526,16 +584,15 @@ library doesn't hold sit last, under "Not in the library", as plain text. The
 summary gives taxa, names not in the library, total quantity, native share
 (or "Unknown"), and the quantity mixed by form and by life cycle, with
 unsourced lines under unknown. Architect, client, type, status, and the four
-location facts link to the Library filtered by that value; the links are
-built from the project's own index record (`libraryUrl` in `lib/filter.ts`),
-so each names a value the index offers; place, county, state, and
-ecoregion also offer the same filter on the map (`mapUrl`), which opens
-with the overlay holding the region switched on and the region drawn
-picked. Below the facts, a small map shows the project's location. After
+location facts link to the Atlas filtered by that value (state and
+ecoregion as `geo.state` / `geo.ecoregion`, the rest as `project.*`); the
+links are built from the project's own index record, so each names a
+value the index offers. Below the facts, a small map shows the project's location. After
 the summary comes the compatibility panel, over the list alone, since a
-project states no site conditions. *Open in workspace*, above the
-schedule, links the workspace's share URL for a copy of the list, with the
-project's location as the site's; beside it are the [exports](#exports-and-print) (*Schedule as CSV*, *Print schedule*, *Entry as JSON*). A project card shows name,
+project states no site conditions. *Open in workspace*, under the
+actions bar, links the workspace's share URL for a copy of the list, with the
+project's location as the site's; the actions bar under the summary has
+*Use plant list as reference palette* and the [exports](#exports-and-print) (*Schedule as CSV*, *Print schedule*, *Entry as JSON*), then *Add photo* and *Suggest an edit*. A project card shows name,
 place and state, type, status, completion year, size in acres, and plant
 count (taxa plus unsourced names, D37).
 

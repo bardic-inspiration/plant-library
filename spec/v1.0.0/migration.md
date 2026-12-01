@@ -1,5 +1,5 @@
 ---
-depends: [palettes, details]
+depends: [palettes]
 ---
 
 # Migration and rename to Plant Atlas

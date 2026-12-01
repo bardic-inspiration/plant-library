@@ -1,7 +1,8 @@
 /**
  * npm run build:index — validate, derive, resolve refs, and write the
  * site's data: site/public/library.json (the lean index), the full entries
- * under site/public/data/ (each with a plant list also as a CSV schedule),
+ * under site/public/data/ (each with a plant list also as a CSV schedule,
+ * and each plant and project also as the detail view its modal loads),
  * site/public/analysis.json (what the map page's per-region view reads), and the plant images under site/public/assets/.
  * The output is sorted and has no timestamps, so two builds of the same
  * content are byte-identical.
@@ -12,6 +13,7 @@ import { buildData } from '../lib/build-data';
 import { formatReport } from '../lib/library';
 import { ANALYSIS_FILE, analysisFile } from '../lib/analysis-data';
 import { scheduleCsv, schedulePlant, scheduleRows } from '../lib/export';
+import { detailView } from '../lib/detail-view';
 import type { PlantData, PlantListItem } from '../lib/types';
 
 const data = buildData();
@@ -34,6 +36,9 @@ for (const b of data.entries) {
   const dir = join(dataDir, b.entry.type);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${b.entry.id}.json`), JSON.stringify(b.entry, null, 2) + '\n');
+  // A plant's or project's detail view, which the Atlas's detail modal loads on demand (lib/detail-view.ts).
+  const view = detailView(b.key, data);
+  if (view) writeFileSync(join(dir, `${b.entry.id}.view.json`), JSON.stringify(view) + '\n');
   // A project's or palette's plant list, as the CSV schedule its page offers.
   const list = (b.entry.data as { plantList?: PlantListItem[] }).plantList;
   if (list) {

@@ -148,6 +148,40 @@ export function serializeAtlasQuery(query: AtlasQuery): string {
   return s ? `?${s}` : '';
 }
 
+/**
+ * An Atlas action as a query string (`species=plant%2Fx&geo.state=WA`): what
+ * a detail page's facet, region, species, or palette link carries. On a
+ * standalone page it is the link's query on `/`; in the detail modal the
+ * Atlas reads it from `data-atlas` and merges it into the live query
+ * (`mergeAtlasParams`). Pairs keep their order; empty values are dropped.
+ */
+export function atlasParams(pairs: readonly (readonly [string, string])[]): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of pairs) if (k && v) p.append(k, v);
+  return p.toString();
+}
+
+/**
+ * Merge an Atlas action into a query: a species joins the selection, a facet
+ * value joins its filter (never toggling one already there off), and any
+ * other parameter (`palette`) is set. The open modal's `detail` is never
+ * carried, so applying an action always lands on the Atlas.
+ */
+export function mergeAtlasParams(query: AtlasQuery, params: string | URLSearchParams): AtlasQuery {
+  const p = typeof params === 'string' ? new URLSearchParams(params) : params;
+  let next: AtlasQuery = { ...query, species: [...query.species], filters: { ...query.filters }, extra: { ...query.extra } };
+  delete next.extra.detail;
+  for (const [k, v] of p) {
+    if (!v) continue;
+    if (k === 'species') {
+      if (!next.species.includes(v)) next = toggleAtlasSpecies(next, v);
+    } else if (isAtlasFilterKey(k)) {
+      if (!(next.filters[k] ?? []).includes(v)) next = toggleAtlasFilter(next, k, v);
+    } else if (!RESERVED_PARAMS.has(k) && k !== 'detail') next.extra[k] = v;
+  }
+  return next;
+}
+
 /** Toggle a value in an Atlas facet filter (`geo.*`, `plant.*`, `project.*`, `tag.*`). */
 export function toggleAtlasFilter(query: AtlasQuery, key: string, value: string): AtlasQuery {
   const cur = query.filters[key] ?? [];

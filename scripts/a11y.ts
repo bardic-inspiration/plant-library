@@ -14,7 +14,9 @@
  * (the sample with a state, the ecoregion overlay, and an area) it is also
  * checked while drawing, with the drawing banner shown. A sample in Halftone
  * mode checks the mode switch and the halftone's Size and Color controls,
- * the legend (opened), and a cell's hover table and popover.
+ * the legend (opened), and a cell's hover table and popover. A sample with
+ * `detail` is checked with its Plant or Project modal open and loaded,
+ * including its compact map, and nothing behind it is clicked.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -124,6 +126,31 @@ async function atlasStates(page: Page, width: number, path: string): Promise<num
   return n;
 }
 
+/** An open detail modal: loaded, its compact map drawn when it has one, no sideways scroll, and axe over it. */
+async function checkModal(page: Page, width: number, path: string): Promise<number> {
+  let n = 0;
+  try {
+    await page.locator('dialog.detail-modal .detail-view').waitFor({ timeout: 15000 });
+  } catch {
+    console.error(`${width}px /${path}: the detail modal didn't load its contents`);
+    return 1;
+  }
+  const map = page.locator('dialog.detail-modal .map-view');
+  if (await map.count()) {
+    await map.first().scrollIntoViewIfNeeded();
+    await page.locator('dialog.detail-modal .map-view[data-projects-rendered]').first().waitFor({ timeout: 30000 }).catch(() => {
+      console.error(`${width}px /${path}: the modal's map didn't finish drawing`);
+      n++;
+    });
+  }
+  const overflow = await page.locator('dialog.detail-modal .detail-body').evaluate((b) => b.scrollWidth > b.clientWidth);
+  if (overflow) {
+    console.error(`${width}px /${path}: the modal scrolls sideways`);
+    n++;
+  }
+  return n + (await axe(page, `${width}px /${path} [detail modal open]`));
+}
+
 const index = JSON.parse(readFileSync(join(dist, 'library.json'), 'utf8')) as LibraryIndex;
 const { server, url } = await serve(dist, config.site.base, 4500);
 const browser = await chromium.launch();
@@ -134,6 +161,11 @@ try {
     for (const path of samplePages(dist)) {
       const page = await context.newPage();
       await page.goto(url + path, { waitUntil: 'networkidle' });
+      if (path.includes('detail=')) {
+        failures += await checkModal(page, width, path);
+        await page.close();
+        continue;
+      }
       if (path.startsWith('map/') || (await page.locator('.map-view').count()) > 0) failures += await checkMap(page, width, path);
       failures += await axe(page, `${width}px /${path}`);
       if (await page.locator('.atlas').count()) failures += await atlasStates(page, width, path);

@@ -19,12 +19,16 @@
  * details*, a link inside the modal) opens that entry in the detail modal
  * over the live Atlas, written to the URL as `detail` with its own history
  * entry (site/src/lib/detail.ts); a modified click still follows the link
- * to the standalone page.
+ * to the standalone page. A link carrying `data-atlas` inside the modal (a
+ * trait or fact value, *Filter Atlas to this species*, *Use plant list as
+ * reference palette*) closes the modal and merges its action into the live
+ * query (lib/atlas-query.ts `mergeAtlasParams`), with its own history entry.
  */
 import { render, type ComponentType, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   atlasFacetCounts,
+  mergeAtlasParams,
   parseAtlasQuery,
   projectsListing,
   queryAtlas,
@@ -40,9 +44,10 @@ import { atlasHalftoneProjects, atlasMapResults, projectFacts, projectFeatures }
 import { binHalftone, cellDrillDown, cellLookup, halftoneView, OTHER, tierZoom, withHalftoneView, type HalftoneColor, type HalftoneEncode, type HalftoneView } from '../../../lib/halftone';
 import { HALFTONE_KEY, type HalftoneMeta } from '../../../lib/map-style';
 import { url } from '../../../lib/site';
-import { detailDepth, entryLoader, parseDetail, withDetailDepth } from '../lib/detail';
+import { detailDepth, detailFrom, detailViewUrl, entryLoader, parseDetail, withDetailDepth, withDetailFrom } from '../lib/detail';
 import { DetailModal } from '../components/ui/DetailModal';
-import { DetailSummary } from '../components/ui/DetailSummary';
+import { PlantBody, ProjectBody } from '../components/ui/DetailView';
+import type { DetailView, MapFit } from '../../../lib/detail-view';
 import type { LibraryIndex } from '../../../lib/types';
 import { AtlasFilterRail } from '../components/ui/AtlasFilterRail';
 import { AtlasDrawnArea } from '../components/ui/AtlasDrawnArea';
@@ -181,8 +186,12 @@ export default function Atlas() {
   // The detail modal: what opened it, and whether a close is under way.
   const opener = useRef<HTMLElement | null>(null);
   const closing = useRef(false);
-  const loader = useMemo(() => entryLoader(), []);
+  // An Atlas action from inside the modal, applied once the close has landed on the Atlas entry.
+  const pendingAction = useRef<string | undefined>(undefined);
+  const loader = useMemo(() => entryLoader<DetailView>(undefined, detailViewUrl), []);
   const detailKey = parseDetail(query.extra.detail);
+  // After a step inside the modal, the entry it came from (its Back link).
+  const [from, setFrom] = useState<string | undefined>(() => (typeof history === 'undefined' ? undefined : detailFrom(history.state)));
 
   useEffect(() => {
     const fallback = document.getElementById('atlas-fallback');
@@ -192,7 +201,15 @@ export default function Atlas() {
   useEffect(() => {
     const onPop = () => {
       closing.current = false;
-      setQuery(parseAtlasQuery(location.search));
+      setFrom(detailFrom(history.state));
+      const landed = parseAtlasQuery(location.search);
+      const action = pendingAction.current;
+      pendingAction.current = undefined;
+      if (action && !parseDetail(landed.extra.detail)) {
+        // The action is a step of its own: Back returns to the Atlas as it was before it.
+        pushNext.current = true;
+        setQuery(mergeAtlasParams(landed, action));
+      } else setQuery(landed);
     };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
@@ -216,7 +233,9 @@ export default function Atlas() {
       // An entry with the modal open is one deeper than the one it leaves (a row, a search pick, or a step inside the modal).
       const was = parseDetail(new URLSearchParams(location.search).get('detail'));
       const depth = parseDetail(query.extra.detail) ? (was ? detailDepth(history.state) : 0) + 1 : 0;
-      history.pushState(withDetailDepth(history.state, depth), '', next);
+      const stepFrom = depth > 1 ? was : undefined;
+      history.pushState(withDetailFrom(withDetailDepth(history.state, depth), stepFrom), '', next);
+      setFrom(stepFrom);
     } else history.replaceState(history.state, '', next);
     pushNext.current = false;
   }, [query]);
@@ -235,23 +254,35 @@ export default function Atlas() {
     update({ ...query, extra: { ...query.extra, detail: key } });
   };
 
-  /** Close the modal by going back past every entry it pushed, so Close and Back agree. */
-  const closeDetail = () => {
+  /**
+   * Close the modal by going back past every entry it pushed, so Close and
+   * Back agree; with an Atlas action, apply it to the Atlas the close lands on.
+   */
+  const closeDetail = (action?: string) => {
     if (!detailKey || closing.current) return;
     const depth = detailDepth(history.state);
     if (depth > 0) {
       closing.current = true;
+      pendingAction.current = action;
       history.go(-depth);
       return;
     }
     const extra = { ...query.extra };
     delete extra.detail;
-    update({ ...query, extra }, false);
+    if (action) update(mergeAtlasParams({ ...query, extra }, action));
+    else update({ ...query, extra }, false);
   };
 
   /** A plain click on a `data-detail` link opens the modal; a modified or middle click follows the link. */
   const onDetailClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const action = (e.target as Element | null)?.closest?.('a[data-atlas]') as HTMLAnchorElement | null;
+    if (action?.dataset.atlas) {
+      e.preventDefault();
+      if (detailKey) closeDetail(action.dataset.atlas);
+      else update(mergeAtlasParams(query, action.dataset.atlas));
+      return;
+    }
     const link = (e.target as Element | null)?.closest?.('a[data-detail]') as HTMLAnchorElement | null;
     const key = parseDetail(link?.dataset.detail);
     if (!link || !key) return;
@@ -535,8 +566,19 @@ export default function Atlas() {
         />
       </div>
       {detailKey && (
-        <DetailModal detailKey={detailKey} record={records.get(detailKey)} loader={loader} onClose={closeDetail} returnFocus={returnFocus}>
-          {(entry) => <DetailSummary entry={entry} records={records} />}
+        <DetailModal
+          detailKey={detailKey}
+          record={records.get(detailKey)}
+          loader={loader}
+          onClose={() => closeDetail()}
+          back={from && from !== detailKey ? { name: records.get(from)?.name ?? from, onBack: () => history.back() } : undefined}
+          returnFocus={returnFocus}
+        >
+          {(view) => {
+            const fit: MapFit | undefined = view.type === 'plant' ? view.usedOn?.map : view.location;
+            const map = MapView && fit ? <MapView compact features={fit.features} fit={fit.fit} layerList={false} label={fit.label} /> : undefined;
+            return view.type === 'plant' ? <PlantBody view={view} map={map} /> : <ProjectBody view={view} map={map} />;
+          }}
         </DetailModal>
       )}
       <nav class="atlas-bottom-bar" aria-label="Atlas screens">

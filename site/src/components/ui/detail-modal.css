@@ -122,29 +122,14 @@
     gap: var(--space-md);
   }
 
-  .detail-summary h3 {
-    margin-block: var(--space-lg) var(--space-xs);
+  .detail-breadcrumb {
+    margin-block-end: var(--space-sm);
   }
 
-  .detail-links {
-    margin: var(--none);
-    padding: var(--none);
-    list-style: none;
-  }
-
-  .detail-links li {
-    border-block-end: var(--border-faint);
-  }
-
-  .detail-links a,
-  .detail-unsourced {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--hit-size);
-  }
-
-  .detail-unsourced {
-    color: var(--text-muted);
+  .detail-back {
+    padding-inline: var(--none);
+    font: inherit;
+    color: inherit;
   }
 
   @media (min-width: 64rem) {

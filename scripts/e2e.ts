@@ -23,7 +23,19 @@
  *
  * The Halftone field (spec/v1.0.0 A3): the legend's sample-size line counts
  * the located projects `queryAtlas` gives, and clicking a cell opens its
- * popover listing every project in the cell, each linking its page.
+ * popover listing every project in the cell, each opening its Project
+ * modal.
+ *
+ * The detail modals (spec/v1.0.0 A4): a Project modal from the Projects
+ * panel, a species in its schedule opened in place, Back to the project by
+ * its breadcrumb, then Escape, must leave the URL, the map camera, and the
+ * Projects panel's scroll exactly as they were, with no page load. A Plant
+ * modal from the Species panel shows the same traits, sources, and usage
+ * figures as its standalone page, which *Open in new tab* links. The Pins
+ * popover's *Open details* and a halftone cell's project open modals too.
+ * *Filter Atlas to this species*, a trait value, a project's State fact,
+ * and *Use plant list as reference palette* each close the modal and change
+ * only the parameter they name.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -358,8 +370,127 @@ async function halftoneCell(page: Page, base: string) {
   check(((await popover.locator('caption').textContent()) ?? '') === `${wantNames.length} projects`, 'halftone: the popover heads its table with the project count');
   const first = records.get(target.cell.projects.slice().sort((a, b) => (records.get(a)?.name ?? a).localeCompare(records.get(b)?.name ?? b))[0])!;
   await links.first().click();
-  await page.waitForURL((u) => u.pathname === new URL(first.url, base).pathname, { timeout: 5000 }).catch(() => {});
-  check(new URL(page.url()).pathname === new URL(first.url, base).pathname, `halftone: a project in the popover opens it (${first.name})`);
+  await page.locator('dialog.detail-modal .detail-view').waitFor({ timeout: 10000 }).catch(() => {});
+  check(new URL(page.url()).searchParams.get('detail') === first.key, `halftone: a project in the popover opens its modal (${first.name})`);
+}
+
+const records = new Map(index.records.map((r) => [r.key, r]));
+
+/** Set a marker on the window: if it is gone later, the page loaded again. */
+async function mark(page: Page) {
+  await page.evaluate(() => ((window as unknown as { atlasMark: number }).atlasMark = 1));
+}
+async function marked(page: Page): Promise<boolean> {
+  return page.evaluate(() => (window as unknown as { atlasMark?: number }).atlasMark === 1);
+}
+async function modalLoaded(page: Page) {
+  await page.locator('dialog.detail-modal .detail-view').waitFor({ timeout: 10000 });
+}
+const params = (page: Page) => new URL(page.url()).searchParams;
+const screenBar = (page: Page) => page.getByRole('navigation', { name: 'Atlas screens' });
+
+async function detailModals(page: Page, base: string, mobile: boolean) {
+  const start = '?center=-122.3%2C47.4&geo.state=WA&zoom=6';
+  await page.goto(`${base}${start}`, { waitUntil: 'networkidle' });
+  if (!mobile) await mapReady(page);
+  await mark(page);
+  if (mobile) await screenBar(page).getByRole('button', { name: /^List/ }).click();
+  const panel = page.locator('.atlas-panel-projects .atlas-panel-body');
+  await panel.evaluate((el) => (el.scrollTop = 60));
+  const scrollBefore = await panel.evaluate((el) => el.scrollTop);
+  const before = page.url();
+
+  // A Project modal from the Projects panel; a species in its schedule in place; Back; Escape.
+  const row = page.locator('.atlas-row-project .atlas-row-name').nth(1);
+  const projectKey = await row.getAttribute('data-detail');
+  await row.click();
+  await modalLoaded(page);
+  check(params(page).get('detail') === projectKey, `modal: a Projects row opens its Project modal (${projectKey})`);
+  const species = page.locator('dialog .schedule a[data-detail]').first();
+  await species.scrollIntoViewIfNeeded();
+  const plantKey = await species.getAttribute('data-detail');
+  await species.click();
+  await page.waitForURL((u) => u.searchParams.get('detail') === plantKey, { timeout: 5000 }).catch(() => {});
+  await modalLoaded(page);
+  check(params(page).get('detail') === plantKey, `modal: a schedule species opens in place (${plantKey})`);
+  const back = page.locator('dialog .detail-back');
+  check(((await back.textContent()) ?? '').includes(records.get(projectKey!)!.name), 'modal: the breadcrumb names the project');
+  await back.click();
+  await page.waitForURL((u) => u.searchParams.get('detail') === projectKey, { timeout: 5000 }).catch(() => {});
+  check(params(page).get('detail') === projectKey, 'modal: Back returns to the Project modal');
+  await page.keyboard.press('Escape');
+  await page.waitForURL((u) => !u.searchParams.has('detail'), { timeout: 5000 }).catch(() => {});
+  check((await page.locator('dialog.detail-modal').count()) === 0, 'modal: Escape closes it');
+  check(page.url() === before, `modal: the URL is exactly as before (${page.url()})`);
+  check((await panel.evaluate((el) => el.scrollTop)) === scrollBefore, `modal: the Projects panel keeps its scroll (${scrollBefore})`);
+  check(await marked(page), 'modal: no page load');
+
+  // A Plant modal from the Species panel matches its standalone page.
+  if (mobile) await page.getByRole('group', { name: 'Results list' }).getByRole('button', { name: /^Species/ }).click();
+  const plantRow = page.locator('.atlas-row-species .atlas-row-name').first();
+  const plant = (await plantRow.getAttribute('data-detail'))!;
+  await plantRow.click();
+  await modalLoaded(page);
+  const open = page.locator('dialog .detail-open');
+  check((await open.getAttribute('href')) === records.get(plant)!.url && (await open.getAttribute('target')) === '_blank', `modal: Open in new tab links ${records.get(plant)!.url} in a new tab`);
+  const text = (p: Page, sel: string) => p.locator(sel).allTextContents().then((t) => t.join('|').replace(/\s+/g, ' '));
+  const standalone = await page.context().newPage();
+  await standalone.goto(new URL(records.get(plant)!.url, base).href, { waitUntil: 'domcontentloaded' });
+  for (const [what, sel] of [['traits', 'table.traits'], ['sources', '.sources'], ['usage figures', '.used-totals']] as const) {
+    const a = await text(page, `dialog ${sel}`);
+    check(a === (await text(standalone, sel)), `modal: ${what} match the standalone page`);
+  }
+  await standalone.close();
+
+  // Filter Atlas to this species: closes, adds the species, keeps the state.
+  await page.locator('dialog .detail-actions a', { hasText: 'Filter Atlas to this species' }).click();
+  // The close lands on the Atlas first, then the action is pushed.
+  await page.waitForURL((u) => u.searchParams.getAll('species').includes(plant), { timeout: 5000 }).catch(() => {});
+  check(params(page).getAll('species').includes(plant) && params(page).get('geo.state') === 'WA', 'modal: Filter Atlas to this species adds the species and keeps the filters');
+  check((await page.locator('dialog.detail-modal').count()) === 0 && (await marked(page)), 'modal: the action closes the modal without a page load');
+
+  // A trait value applies its filter.
+  await page.goto(`${base}${start}&detail=${plant}`, { waitUntil: 'networkidle' });
+  await modalLoaded(page);
+  const trait = page.locator('dialog table.traits a[data-atlas]').first();
+  const action = new URLSearchParams((await trait.getAttribute('data-atlas'))!);
+  const [[tk, tv]] = [...action.entries()];
+  await trait.scrollIntoViewIfNeeded();
+  await trait.click();
+  await page.waitForURL((u) => u.searchParams.getAll(tk).includes(tv), { timeout: 5000 }).catch(() => {});
+  check(params(page).getAll(tk).includes(tv), `modal: a trait value applies ${tk}=${tv}`);
+
+  // A project's State fact and its reference palette action.
+  const oregon = index.records.find((r) => r.type === 'project' && r.facets['project.state']?.includes('OR'))!;
+  await page.goto(`${base}?plant.form=tree&detail=${oregon.key}`, { waitUntil: 'networkidle' });
+  await mark(page);
+  await modalLoaded(page);
+  await page.locator('dialog table.facts a[data-atlas="geo.state=OR"]').click();
+  await page.waitForURL((u) => u.searchParams.get('geo.state') === 'OR', { timeout: 5000 }).catch(() => {});
+  check(params(page).get('geo.state') === 'OR' && params(page).get('plant.form') === 'tree' && (await marked(page)), 'modal: State: Oregon adds geo.state=OR without a page load');
+  await page.goto(`${base}?detail=${oregon.key}`, { waitUntil: 'networkidle' });
+  await modalLoaded(page);
+  await page.locator('dialog .detail-actions a', { hasText: 'Use plant list as reference palette' }).click();
+  await page.waitForURL((u) => u.searchParams.has('palette'), { timeout: 5000 }).catch(() => {});
+  check(params(page).get('palette') === oregon.key, 'modal: Use plant list as reference palette sets palette=project/<id>');
+
+  // The Pins popover's Open details: a located project alone at the map's center, zoomed past clustering.
+  const located = index.records.find((r) => r.type === 'project' && Array.isArray(r.card.location))!;
+  const [lon, lat] = located.card.location as [number, number];
+  await page.goto(`${base}?center=${lon}%2C${lat}&zoom=14`, { waitUntil: 'networkidle' });
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Map/ }).click();
+  await mapReady(page);
+  await page.waitForTimeout(800);
+  const box = (await page.locator('.map-canvas canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const details = page.locator('.maplibregl-popup a', { hasText: 'Open details' });
+  await details.waitFor({ timeout: 5000 }).catch(() => {});
+  if (await details.count()) {
+    const key = await details.getAttribute('data-detail');
+    await details.click();
+    await modalLoaded(page).catch(() => {});
+    check(params(page).get('detail') === key && Boolean(key), `modal: the Pins popover's Open details opens its modal (${key})`);
+  } else check(false, "modal: a pin's popover opened at the map's center");
 }
 
 const { server, url } = await serve(dist, config.site.base, 4502);
@@ -374,7 +505,7 @@ try {
       await walk(page, url, task, vp.mobile);
       await context.close();
     }
-    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell]) {
+    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell, detailModals]) {
       const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await context.newPage();
       page.on('pageerror', (e) => check(false, `page error: ${e.message}`));

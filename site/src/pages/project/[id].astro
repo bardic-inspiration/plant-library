@@ -1,20 +1,19 @@
 ---
 import Base from '../../layouts/Base.astro';
-import FieldNotes from '../../components/FieldNotes.astro';
-import ContributeLinks from '../../components/ContributeLinks.astro';
-import { Schedule } from '../../components/ui/Schedule';
-import { CompatPanel } from '../../components/ui/CompatPanel';
-import { buildData, compatPlants, scheduleLines } from '../../../../lib/build-data';
-import { renderMarkdown } from '../../../../lib/markdown';
-import { url } from '../../../../lib/site';
+import { buildData } from '../../../../lib/build-data';
+import { projectView } from '../../../../lib/detail-view';
 import MapView from '../../islands/MapView.tsx';
-import { libraryUrl, mapUrl } from '../../../../lib/filter';
-import { detailFeatures, featureBounds } from '../../../../lib/map-data';
-import { label } from '../../lib/vocab';
 import { shareUrl } from '../../../../lib/workspace';
-import { printListUrl } from '../../../../lib/export';
-import { contributeUrl } from '../../../../lib/contribute';
-import type { ProjectData, ProjectDerived } from '../../../../lib/types';
+import type { ProjectData } from '../../../../lib/types';
+import {
+  ActionsBar,
+  FieldNotesSection,
+  ProjectCompat,
+  ProjectFacts,
+  ProjectListSummary,
+  ProjectSchedule,
+  Prose,
+} from '../../components/ui/DetailView';
 
 export function getStaticPaths() {
   return buildData()
@@ -24,154 +23,41 @@ export function getStaticPaths() {
 
 const { key } = Astro.props as { key: string };
 const data = buildData();
-const b = data.byKey.get(key)!;
-const d = b.entry.data as unknown as ProjectData;
-const dv = b.derived as unknown as ProjectDerived & { placeName: string };
-const resolve = (k: string) => {
-  const t = data.byKey.get(k);
-  return t ? { name: t.name, url: url(`${k}/`) } : undefined;
-};
-
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-const number = new Intl.NumberFormat('en-US');
-const percent = (x: number) => `${Math.round(x * 100)}%`;
-
-// Facet values link to the Library filtered by them, taken from this project's index record so each names a value the index offers.
-const record = data.index.records.find((r) => r.key === key)!;
-const facetLabel = (facet: string, id: string) => data.index.facets.find((f) => f.key === `project.${facet}`)?.values.find((v) => v.id === id)?.label ?? id;
-// A region also offers the same filter on the map.
-const links = (facet: string, region = false) =>
-  (record.facets[`project.${facet}`] ?? []).map((id) => ({ text: facetLabel(facet, id), href: libraryUrl({ [`project.${facet}`]: [id] }), map: region ? mapUrl({ [`project.${facet}`]: [id] }) : undefined }));
-type Fact = { label: string; text?: string; links?: { text: string; href: string; map?: string }[] };
-const facts: Fact[] = [
-  { label: 'Landscape architect', links: links('landscapeArchitect') },
-  { label: 'Client', links: links('client') },
-  { label: 'Type', links: links('projectType') },
-  { label: 'Size', text: `${number.format(d.sizeAcres)} acres` },
-  { label: 'Construction budget', text: d.constructionBudget === undefined ? undefined : money.format(d.constructionBudget) },
-  { label: 'Cost per acre', text: dv.costPerAcre === undefined ? undefined : money.format(dv.costPerAcre) },
-  { label: 'Status', links: links('status') },
-  { label: 'Completed', text: d.completed },
-  { label: 'Place', links: links('place', true) },
-  { label: 'County', links: links('county', true) },
-  { label: 'State', links: links('state', true) },
-  { label: 'Ecoregion', links: links('ecoregion', true) },
-];
-const shownFacts = facts.filter((f) => f.text || f.links?.length);
-
-// The location map: the project's own point.
-const located = detailFeatures(key, data.index.records);
-const fit = featureBounds(located);
-
-// The schedule: lines grouped by the plant's form, unsourced names last, each group in list order.
-const lines = scheduleLines(d.plantList, data.byKey);
-// "Open in workspace": the workspace's share URL for a copy of the list, with the project's location as the site's.
-const workspaceHref = shareUrl({ name: b.name, site: { location: d.location }, lines: d.plantList });
-// Exports: the schedule as CSV (written by build:index), its print view, and the entry as stored.
-const printHref = printListUrl({ name: b.name, site: { location: d.location }, lines: d.plantList });
-
-const p = dv.plants;
-const mix = (rec: Record<string, number>, list: (id: string) => string) =>
-  Object.entries(rec).filter(([, q]) => q > 0).map(([id, q]) => ({ id, name: list(id), q }));
-const byForm = mix(p.byForm, (id) => (id === 'unknown' ? 'Not in the library' : label('form', id))).sort((x, y) => y.q - x.q);
-const byLife: Record<string, number> = {};
-for (const l of lines) {
-  const life = l.plant?.lifeCycle ?? 'unknown';
-  byLife[life] = (byLife[life] ?? 0) + (l.item.quantity ?? 0);
-}
-const byLifeRows = mix(byLife, (id) => (id === 'unknown' ? 'Not recorded' : label('lifeCycle', id))).sort((x, y) => y.q - x.q);
+// Every fact on the page comes from the project's detail view, which the Atlas's detail modal renders too (lib/detail-view.ts, P3).
+const view = projectView(key, data);
+const d = data.byKey.get(key)!.entry.data as unknown as ProjectData;
+// "Open in workspace": the workspace's share URL for a copy of the list, with the project's location as the site's (until A6 retires the workspace).
+const workspaceHref = d.plantList.length ? shareUrl({ name: view.name, site: { location: d.location }, lines: d.plantList }) : undefined;
 ---
-<Base title={b.name} description={b.entry.summary}>
-  <article class="project" data-type={d.projectType}>
+<Base title={view.name} description={view.summary}>
+  <article class="project detail-view" data-type={view.projectType}>
     <header class="project-head">
       <p class="label kicker">Project</p>
-      <h1>{b.name}</h1>
-      <p class="place">{dv.placeName}</p>
-      <p class="summary">{b.entry.summary}</p>
-      <ContributeLinks target={b.key} />
+      <h1>{view.name}</h1>
+      <p class="place">{view.place}</p>
+      <p class="summary">{view.summary}</p>
+      <ActionsBar actions={view.actions} contribute={view.contribute} />
+      {workspaceHref && <p class="list-actions"><a class="workspace-link" href={workspaceHref}>Open in workspace</a></p>}
     </header>
 
-    {b.entry.description && <section class="prose" set:html={renderMarkdown(b.entry.description, resolve)} />}
+    <Prose html={view.descriptionHtml} />
+    <ProjectFacts view={view} level={2} />
 
-    <section aria-labelledby="facts-heading">
-      <h2 id="facts-heading">Facts</h2>
-      <div class="table-scroll" role="region" aria-label="Facts" tabindex="0">
-        <table class="facts">
-          <tbody>
-            {shownFacts.map((f) => (
-              <tr>
-                <th scope="row">{f.label}</th>
-                <td>{f.text}{f.links?.map((l, i) => <>{i ? ', ' : ''}<a href={l.href}>{l.text}</a>{l.map && <> <a class="map-link" href={l.map} aria-label={`${l.text} on the map`}>on the map</a></>}</>)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    {fit && (
+    {view.location && (
       <section aria-labelledby="location-heading">
-        <h2 id="location-heading">Location</h2>
-        <MapView client:only="preact" compact features={located} fit={fit} layerList={false} label={`Map of ${b.name}'s location`} />
+        <h2 id="location-heading" class="detail-head2">Location</h2>
+        <MapView client:only="preact" compact features={view.location.features} fit={view.location.fit} layerList={false} label={view.location.label} />
       </section>
     )}
 
-    <section aria-labelledby="schedule-heading">
-      <h2 id="schedule-heading">Plant schedule</h2>
-      <p class="list-actions">
-        {d.plantList.length > 0 && <a class="workspace-link" href={workspaceHref}>Open in workspace</a>}
-        {d.plantList.length > 0 && <a class="workspace-link" href={url(`data/${key}.csv`)} download={`${b.entry.id}.csv`}>Schedule as CSV</a>}
-        {d.plantList.length > 0 && <a class="workspace-link" href={printHref}>Print schedule</a>}
-        <a class="workspace-link" href={url(`data/${key}.json`)} download={`${b.entry.id}.json`}>Entry as JSON</a>
-      </p>
-      <Schedule lines={lines} empty="This project has no plant list yet." quantity addPlant={(name) => contributeUrl({ form: 'add', type: 'plant', name })} />
-    </section>
-
-    <section aria-labelledby="summary-heading">
-      <h2 id="summary-heading">List summary</h2>
-      <div class="table-scroll">
-        <table class="facts">
-          <tbody>
-            <tr><th scope="row">Taxa in the library</th><td>{p.taxa}</td></tr>
-            {p.unsourced > 0 && <tr><th scope="row">Names not in the library</th><td>{p.unsourced}</td></tr>}
-            <tr><th scope="row">Total quantity</th><td>{number.format(p.quantity)}</td></tr>
-            <tr>
-              <th scope="row">Native share</th>
-              <td>{p.nativeShare === undefined ? 'Unknown' : `${percent(p.nativeShare)} of plants with a known range, native to ${dv.geo.state}`}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="mixes">
-        <div>
-          <h3>Mix by form</h3>
-          <ul class="mix" role="list">{byForm.map((m) => <li><span>{m.name}</span> <span class="num">{number.format(m.q)}</span></li>)}</ul>
-        </div>
-        <div>
-          <h3>Mix by life cycle</h3>
-          <ul class="mix" role="list">{byLifeRows.map((m) => <li><span>{m.name}</span> <span class="num">{number.format(m.q)}</span></li>)}</ul>
-        </div>
-      </div>
-      <p class="muted">Quantities count every line, including names the library doesn't hold; those count as unknown in the native share.</p>
-    </section>
-
-    <section aria-labelledby="compat-heading">
-      <h2 id="compat-heading">Compatibility</h2>
-      <CompatPanel compat={dv.compatibility} plants={compatPlants(dv.compatibility.plants, data.byKey)} />
-    </section>
-
-    <FieldNotes notes={b.entry.fieldNotes ?? []} data={data} />
+    <ProjectSchedule view={view} level={2} />
+    <ProjectListSummary view={view} level={2} />
+    <ProjectCompat view={view} level={2} />
+    <FieldNotesSection notes={view.fieldNotes} level={2} />
   </article>
 </Base>
 
 <style>
-
-  .project {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
-  }
-
   .project-head {
     display: flex;
     flex-direction: column;
@@ -183,51 +69,5 @@ const byLifeRows = mix(byLife, (id) => (id === 'unknown' ? 'Not recorded' : labe
   .place {
     font-size: var(--size-h3);
     font-weight: var(--weight-strong);
-  }
-
-  h2 {
-    font-size: var(--size-h3);
-    padding-block-end: var(--space-xs);
-    border-block-end: var(--border);
-    margin-block-end: var(--space-md);
-  }
-
-  h3 {
-    font-size: var(--size-label);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    margin-block-end: var(--space-xs);
-  }
-
-  .facts {
-    inline-size: var(--full);
-    max-inline-size: var(--measure);
-  }
-
-  .facts th {
-    inline-size: 35%;
-  }
-
-  .map-link {
-    font-size: var(--size-small);
-  }
-
-  .num {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .mixes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-lg);
-    margin-block: var(--space-md);
-  }
-
-  .mix li {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-lg);
-    min-inline-size: var(--mix-min);
   }
 </style>
