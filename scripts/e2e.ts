@@ -36,6 +36,15 @@
  * *Filter Atlas to this species*, a trait value, a project's State fact,
  * and *Use plant list as reference palette* each close the modal and change
  * only the parameter they name.
+ *
+ * Reference palettes (spec/v1.0.0 A5): a saved standard chosen in the
+ * Filters rail's Reference palette control, the 50% preset, and *Include
+ * cultivars & varieties*; then a project's list as the palette from its
+ * modal, pinned on top as `Reference` with *Reference + N matching
+ * projects* and drawn on the map as the anchor. Each ends on the URL, chip,
+ * counts, and row figures `queryAtlas` gives; a Project modal shows the
+ * comparison and its *Missing from project* list; and a pin's popover
+ * states its palette match.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,6 +52,7 @@ import { chromium, type Page } from '@playwright/test';
 import { loadConfig } from '../lib/config';
 import { serve } from '../lib/serve';
 import { parseAtlasQuery, queryAtlas } from '../lib/atlas-query';
+import { matchFigure, paletteChipLabel, paletteSettings } from '../lib/palette-match';
 import { parseArea, type LonLat } from '../lib/spatial';
 import type { LibraryIndex } from '../lib/types';
 import { openCell } from './atlas-cells';
@@ -56,10 +66,11 @@ if (!existsSync(dist)) {
 }
 const index = JSON.parse(readFileSync(join(dist, 'library.json'), 'utf8')) as LibraryIndex;
 
-/** What the Atlas should show for a query string: project and used-species counts, and located projects drawn. */
+/** What the Atlas should show for a query string: project and used-species counts, and located projects drawn (with a reference project's anchor). */
 function expected(search: string) {
   const r = queryAtlas(index, parseAtlasQuery(search));
-  return { projects: r.projects.length, species: r.usedSpeciesCount, drawn: r.projects.filter((p) => p.record.card.location).length };
+  const anchor = r.palette?.anchor?.record.card.location ? 1 : 0;
+  return { projects: r.projects.length, species: r.usedSpeciesCount, drawn: r.projects.filter((p) => p.record.card.location).length + anchor };
 }
 
 interface Task {
@@ -497,6 +508,107 @@ async function detailModals(page: Page, base: string, mobile: boolean) {
   } else check(false, "modal: a pin's popover opened at the map's center");
 }
 
+/** The rows' palette figures against `queryAtlas`: each matching row's percentage and fraction, in order. */
+async function paletteRows(page: Page, what: string, mobile: boolean) {
+  const search = new URL(page.url()).search;
+  const r = queryAtlas(index, parseAtlasQuery(search));
+  const mode = r.palette!.reference.settings.mode;
+  if (mobile) await screenBar(page).getByRole('button', { name: /^List/ }).click();
+  const want = r.projects.slice(0, 5).map((p) => {
+    const f = matchFigure(p.palette!, mode);
+    return `${p.record.key} ${f.percent} (${f.fraction})`;
+  });
+  const rows = page.locator('.atlas-rows:not(.atlas-rows-anchor) .atlas-row-project');
+  const got: string[] = [];
+  for (let i = 0; i < Math.min(5, await rows.count()); i++) {
+    const row = rows.nth(i);
+    got.push(`${await row.getAttribute('data-key')} ${((await row.locator('.atlas-palette-figure').textContent()) ?? '').trim()}`);
+  }
+  check(got.join('|') === want.join('|'), `${what}: rows show the palette match in palette order (${got[0] ?? 'none'})`);
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Map/ }).click();
+}
+
+async function referencePalettes(page: Page, base: string, mobile: boolean) {
+  await page.goto(base, { waitUntil: 'networkidle' });
+  if (!mobile) await mapReady(page);
+  await mark(page);
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Filters/ }).click();
+  const rail = page.locator('.atlas-filters');
+  await rail.getByRole('button', { name: /^Reference palette/ }).click();
+  const standard = index.records.filter((r) => r.type === 'palette').sort((a, b) => a.name.localeCompare(b.name))[0];
+  await rail.getByLabel('Reference palette', { exact: true }).selectOption(standard.key);
+  await page.waitForURL((u) => u.searchParams.get('palette') === standard.key, { timeout: 5000 }).catch(() => {});
+  await rail.getByRole('group', { name: 'Threshold presets' }).getByRole('button', { name: '50%' }).click();
+  await rail.getByRole('checkbox', { name: 'Include cultivars & varieties' }).check();
+  const want = `palette=${standard.key}&paletteCultivars=1&paletteMin=50`;
+  await page.waitForURL((u) => filterParams(u.href) === want, { timeout: 5000 }).catch(() => {});
+  check(filterParams(page.url()) === want, `palette: the control writes ${want} (${filterParams(page.url())})`);
+  const settings = paletteSettings(parseAtlasQuery(new URL(page.url()).search).extra)!;
+  const label = paletteChipLabel(standard.name, settings);
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Map/ }).click();
+  check(await chip(page, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), mobile), `palette: the chip reads "${label}"`);
+  await matchesQuery(page, 'palette: saved standard at 50% with cultivars', mobile);
+  await paletteRows(page, 'palette: saved standard', mobile);
+  check(await marked(page), 'palette: no page load');
+
+  // A project's plant list as the palette, from its modal: pinned as Reference and drawn as the anchor.
+  const anchor = index.records.find((r) => r.type === 'project' && Array.isArray(r.card.location) && r.key === 'project/alder-commons-park') ?? index.records.find((r) => r.type === 'project' && Array.isArray(r.card.location))!;
+  await page.goto(`${base}?detail=${anchor.key}`, { waitUntil: 'networkidle' });
+  await modalLoaded(page);
+  await page.locator('dialog .detail-actions a', { hasText: 'Use plant list as reference palette' }).click();
+  await page.waitForURL((u) => u.searchParams.get('palette') === anchor.key, { timeout: 5000 }).catch(() => {});
+  // The action sets the default threshold; 25% in the rail's control widens the comparison.
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Filters/ }).click();
+  const section = rail.getByRole('button', { name: /^Reference palette/ });
+  if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click();
+  await rail.getByRole('group', { name: 'Threshold presets' }).getByRole('button', { name: '25%' }).click();
+  await page.waitForURL((u) => u.searchParams.get('paletteMin') === '25', { timeout: 5000 }).catch(() => {});
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Map/ }).click();
+  await matchesQuery(page, 'palette: ad hoc from a project at 25%', mobile);
+  if (mobile) await screenBar(page).getByRole('button', { name: /^List/ }).click();
+  const n = expected(new URL(page.url()).search).projects;
+  const pinned = page.locator('.atlas-rows-anchor .atlas-row-reference');
+  check((await pinned.getAttribute('data-key')) === anchor.key && ((await pinned.locator('.atlas-reference-tag').textContent()) ?? '') === 'Reference', 'palette: the reference project is pinned on top, tagged Reference');
+  const note = ((await page.locator('.atlas-panel-note').textContent()) ?? '').trim();
+  check(note === `Reference + ${n} matching project${n === 1 ? '' : 's'}`, `palette: the header reads "${note}"`);
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Map/ }).click();
+  await paletteRows(page, 'palette: ad hoc from a project', mobile);
+
+  // A Project modal compares the project with the palette above its schedule.
+  if (mobile) await screenBar(page).getByRole('button', { name: /^List/ }).click();
+  const row = page.locator('.atlas-rows:not(.atlas-rows-anchor) .atlas-row-project .atlas-row-name').first();
+  if (await row.count()) {
+    await row.click();
+    await modalLoaded(page);
+    const cmp = page.locator('dialog .palette-comparison');
+    check((await cmp.count()) === 1 && ((await cmp.textContent()) ?? '').includes(`Compared with ${anchor.name}`), 'palette: the Project modal shows the comparison');
+    const summary = cmp.locator('.palette-missing summary');
+    if (await summary.count()) {
+      await summary.scrollIntoViewIfNeeded();
+      await summary.click();
+      check((await cmp.locator('.palette-missing a[data-detail]').count()) > 0, 'palette: Missing from project lists the absent palette species');
+    }
+    check((await page.locator('dialog .schedule-in-palette').count()) > 0, 'palette: schedule rows in the palette carry In palette');
+    await page.keyboard.press('Escape');
+  } else check(false, 'palette: the fixture data has a project matching the reference project');
+
+  // A pin's popover states its palette match: a located match alone at the map's center, zoomed past clustering.
+  const r = queryAtlas(index, parseAtlasQuery(`?palette=${standard.key}&paletteMin=1`));
+  const hit = r.projects.find((p) => Array.isArray(p.record.card.location));
+  if (!hit) return check(false, 'palette: a located project matches the standard');
+  const [lon, lat] = hit.record.card.location as [number, number];
+  await page.goto(`${base}?palette=${standard.key}&paletteMin=1&center=${lon}%2C${lat}&zoom=14`, { waitUntil: 'networkidle' });
+  if (mobile) await screenBar(page).getByRole('button', { name: /^Map/ }).click();
+  await mapReady(page);
+  await page.waitForTimeout(800);
+  const box = (await page.locator('.map-canvas canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const popup = page.locator('.maplibregl-popup .map-popup-concise');
+  await popup.waitFor({ timeout: 5000 }).catch(() => {});
+  const f = matchFigure(hit.palette!, 'contains');
+  check(((await popup.textContent().catch(() => '')) ?? '').includes(`Palette match: ${f.percent} · ${f.fraction}`), `palette: the pin's popover states its match (${f.percent})`);
+}
+
 const { server, url } = await serve(dist, config.site.base, 4502);
 const browser = await chromium.launch();
 try {
@@ -509,7 +621,7 @@ try {
       await walk(page, url, task, vp.mobile);
       await context.close();
     }
-    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell, detailModals]) {
+    for (const run of [panZoom, pickState, pickEcoregion, drawPolygon, drawRectangle, frameArea, halftoneCell, detailModals, referencePalettes]) {
       const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await context.newPage();
       page.on('pageerror', (e) => check(false, `page error: ${e.message}`));

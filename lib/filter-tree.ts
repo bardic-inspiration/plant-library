@@ -20,7 +20,7 @@ export type TreeNode =
   | { kind: 'type'; id: string; value: ValueNode; checkable: boolean; open: boolean; children: TreeNode[] }
   /** A top-level section or registry group, such as Spatial, Species, Size, or Tags. */
   | { kind: 'group'; id: string; label: string; open: boolean; topLevel?: boolean; children: TreeNode[] }
-  /** A custom control slot (e.g. Drawn area in A2, Reference palette in A5). */
+  /** A custom control slot (Drawn area, Reference palette). */
   | { kind: 'slot'; id: string; label: string; open: boolean; topLevel?: boolean; active?: boolean }
   | { kind: 'facet'; id: string; facet: IndexFacet; open: boolean; values: ValueNode[] };
 
@@ -98,7 +98,7 @@ export function filterTree(facets: IndexFacet[], query: Query, counts: Counts): 
 
 /**
  * The Plant Atlas filter tree (`docs/site.md#atlas`):
- * disclosure-button tree grouped into Spatial, Reference palette (slot for A5),
+ * disclosure-button tree grouped into Spatial, Reference palette (a slot),
  * Species, Projects, and Tags, with no top-level Type checkboxes and no redundant
  * `Used in` / `Uses plant` cross-filter groups.
  */
@@ -138,7 +138,7 @@ export function atlasFilterTree(facets: IndexFacet[], query: AtlasQuery, counts:
     children: spatialChildren,
   });
 
-  // 2. Reference palette (slot for A5).
+  // 2. Reference palette (a slot for its control).
   const hasPalette = Boolean(query.extra.palette);
   nodes.push({
     kind: 'slot',

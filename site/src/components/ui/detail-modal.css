@@ -132,6 +132,47 @@
     color: inherit;
   }
 
+  /* The palette comparison above a Project modal's schedule, while a reference palette is active. */
+  .palette-comparison {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-block: var(--space-sm);
+    padding: var(--space-sm);
+    border: var(--border);
+    font-size: var(--size-small);
+  }
+
+  .palette-comparison p {
+    margin: var(--none);
+  }
+
+  .palette-comparison-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xxs) var(--space-xs);
+  }
+
+  .palette-comparison-figure .atlas-row-palette {
+    flex: 1 1 var(--full);
+  }
+
+  .palette-missing summary {
+    padding-block: var(--space-xs);
+    font-weight: var(--weight-strong);
+    cursor: pointer;
+  }
+
+  .palette-missing ul {
+    margin: var(--none);
+    padding-inline-start: var(--space-md);
+  }
+
+  .palette-missing li {
+    padding-block: var(--space-xxs);
+  }
+
   @media (min-width: 64rem) {
     .detail-modal {
       inline-size: var(--full);

@@ -16,9 +16,10 @@ export type ScheduleRow = Omit<ScheduleLine, 'plant'> & { plant?: Pick<PlantData
  * line has one. With `addPlant`, a name the library doesn't hold links to
  * the Add plant form, as does a line carrying its own `add` link. A plant's
  * link carries `data-detail`, so in the Atlas's detail modal it opens that
- * plant in place.
+ * plant in place. With `inPalette`, a plant in the Atlas's reference palette
+ * carries an `In palette` badge (text, never color alone).
  */
-export function Schedule({ lines, empty, quantity = lines.some((l) => l.item.quantity !== undefined), addPlant }: { lines: ScheduleRow[]; empty: string; quantity?: boolean; addPlant?: (name: string) => string }) {
+export function Schedule({ lines, empty, quantity = lines.some((l) => l.item.quantity !== undefined), addPlant, inPalette }: { lines: ScheduleRow[]; empty: string; quantity?: boolean; addPlant?: (name: string) => string; inPalette?: (key: string) => boolean }) {
   if (!lines.length) return <p>{empty}</p>;
   const groups = [
     ...vocabList('form').map((f) => ({ id: f.id, title: label('form', f.id), lines: lines.filter((l) => l.plant?.form === f.id) })),
@@ -47,9 +48,17 @@ export function Schedule({ lines, empty, quantity = lines.some((l) => l.item.qua
                   <tr>
                     <th scope="row">
                       {l.url ? (
-                        <a href={l.url} data-detail={l.key}>
-                          <PlantName parts={l.parts} fallback={l.text} />
-                        </a>
+                        <>
+                          <a href={l.url} data-detail={l.key}>
+                            <PlantName parts={l.parts} fallback={l.text} />
+                          </a>
+                          {l.key && inPalette?.(l.key) && (
+                            <>
+                              {' '}
+                              <span class="badge badge-plain schedule-in-palette">In palette</span>
+                            </>
+                          )}
+                        </>
                       ) : (
                         <>
                           {l.text}

@@ -10,6 +10,7 @@
  * plants by quantity). Unsourced plain-text names never count on either side;
  * they are reported as skipped (D36).
  */
+import { linesFromCsv, type NameIndex } from './export';
 import { normalizeName } from './names';
 import type { IndexRecord } from './types';
 
@@ -243,4 +244,74 @@ export function comparePaletteMatch(
   if ((ap === null) !== (bp === null)) return ap === null ? 1 : -1;
   if (ap !== null && bp !== null && ap !== bp) return bp - ap;
   return b.match.shared - a.match.shared || a.name.localeCompare(b.name);
+}
+
+/** A percentage as the rows show it: whole percent, never rounded up to 100% or down to 0% when it isn't exactly that. */
+export function formatPercent(percent: number | null): string {
+  if (percent === null) return '—';
+  const n = Math.round(percent);
+  return `${percent < 100 && n === 100 ? 99 : percent > 0 && n === 0 ? 1 : n}%`;
+}
+
+/** A match's figures as a row shows them: `86%` and `12/14 palette species` (`contains`), `11/12 project species` (`from`), or `950/1,000 plants` (`from-qty`). */
+export function matchFigure(match: PaletteMatch, mode: PaletteMode): { percent: string; fraction: string } {
+  const n = (x: number) => x.toLocaleString('en-US');
+  const unit = mode === 'contains' ? 'palette species' : mode === 'from' ? 'project species' : 'plants';
+  return { percent: formatPercent(match.percent), fraction: `${n(match.numerator)}/${n(match.denominator)} ${unit}` };
+}
+
+/** The mode selector's labels, in plain language (P3). */
+export const PALETTE_MODE_LABELS: Record<PaletteMode, string> = {
+  contains: 'Contains at least',
+  from: 'From palette, by species, at least',
+  'from-qty': 'From palette, by quantity, at least',
+};
+
+/** The removable chip's text: `Palette: Rain garden ≥ 75%`, or `Palette: ≥ 75% from Rain garden` in the `from` modes. */
+export function paletteChipLabel(name: string, settings: Pick<PaletteSettings, 'min' | 'mode' | 'cultivars'>): string {
+  const body = settings.mode === 'contains' ? `${name} ≥ ${settings.min}%` : `≥ ${settings.min}% from ${name}${settings.mode === 'from-qty' ? ' (by quantity)' : ''}`;
+  return `Palette: ${body}${settings.cultivars ? ', with cultivars' : ''}`;
+}
+
+/**
+ * A query's `extra` with the palette filter set to `settings` (canonical:
+ * default mode and cultivars off left out), or cleared with `null`. Other
+ * parameters are kept.
+ */
+export function withPaletteSettings(extra: Readonly<Record<string, string>>, settings: PaletteSettings | null): Record<string, string> {
+  const out = { ...extra };
+  for (const k of PALETTE_PARAMS) delete out[k];
+  if (!settings) return out;
+  out.palette = settings.ref;
+  out.paletteMin = String(parsePaletteMin(String(settings.min)) ?? DEFAULT_PALETTE_MIN);
+  if (settings.mode !== DEFAULT_PALETTE_MODE) out.paletteMode = settings.mode;
+  if (settings.cultivars) out.paletteCultivars = '1';
+  return out;
+}
+
+/** A CSV schedule read as an ad hoc palette (`palette=custom`): the distinct library species it names, and the names left out. */
+export interface CsvPalette {
+  species: string[];
+  /** Names the library doesn't hold, which never count (D36). */
+  unsourced: number;
+  /** Why the file isn't a schedule; absent when it is. */
+  error?: string;
+}
+
+/** Read a CSV schedule (a "Botanical name" column, as *Schedule as CSV* writes it) into an ad hoc palette's species (`linesFromCsv`, P3). */
+export function paletteFromCsv(text: string, names: NameIndex): CsvPalette {
+  const read = linesFromCsv(text, names);
+  if (read.error) return { species: [], unsourced: 0, error: read.error };
+  const species = new Set<string>();
+  const unsourced = new Set<string>();
+  for (const line of read.lines) {
+    if (typeof line.plant === 'string') unsourced.add(normalizeName(line.plant));
+    else species.add(line.plant.ref);
+  }
+  return { species: [...species].sort(), unsourced: unsourced.size };
+}
+
+/** A reference palette's name: the palette's or project's own, `Selected species` for `palette=custom`, else the ref itself. */
+export function paletteRefName(ref: string, recordByKey: ReadonlyMap<string, Pick<IndexRecord, 'name'>>): string {
+  return ref === 'custom' ? 'Selected species' : (recordByKey.get(ref)?.name ?? ref);
 }

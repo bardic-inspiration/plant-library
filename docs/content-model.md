@@ -126,7 +126,11 @@ site's workspace and become entries by being submitted and merged; both are
 still in [`spec/v1/library.md`](../spec/v1/library.md) and
 [`spec/v1/submissions.md`](../spec/v1/submissions.md). Palettes have pages
 and are in the index ([site.md](site.md#palette-page)), with a site
-conditions facet (sun, moisture, drainage).
+conditions facet (sun, moisture, drainage). In the Atlas a palette is a
+comparison reference, not a result: a saved standard the Reference palette
+control compares projects with, by its distinct library species
+([site.md](site.md#reference-palette-control)); a project's list or an
+imported schedule can serve the same way without being saved.
 
 ### Derived values
 

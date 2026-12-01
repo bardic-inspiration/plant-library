@@ -320,6 +320,50 @@
     color: var(--text-muted);
   }
 
+  /* Reference palette: the anchor row, the match figure with its hairline bar, and the panel's note. */
+  .atlas-panel-head:has(.atlas-panel-note) {
+    flex-wrap: wrap;
+  }
+
+  .atlas-panel-note {
+    flex: 1 1 var(--full);
+    margin: var(--none);
+    color: var(--text-muted);
+    font-size: var(--size-small);
+  }
+
+  .atlas-rows-anchor {
+    border-block-end: var(--border);
+  }
+
+  .atlas-row-reference {
+    background: var(--bg-subtle);
+  }
+
+  .atlas-row-palette {
+    flex: 1 1 var(--full);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs);
+    font-family: var(--font-data);
+  }
+
+  .atlas-palette-fraction {
+    color: var(--text-muted);
+  }
+
+  .atlas-palette-bar {
+    display: block;
+    block-size: var(--line);
+    background: var(--rule-faint);
+  }
+
+  .atlas-palette-bar-fill {
+    display: block;
+    block-size: var(--full);
+    background: var(--rule);
+  }
+
   .atlas-row-unused[data-first-unused] {
     border-block-start: var(--border);
   }

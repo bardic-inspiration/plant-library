@@ -28,6 +28,7 @@ import { render, type ComponentType, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   atlasFacetCounts,
+  effectiveProjectSort,
   mergeAtlasParams,
   parseAtlasQuery,
   projectsListing,
@@ -51,6 +52,9 @@ import type { DetailView, MapFit } from '../../../lib/detail-view';
 import type { LibraryIndex } from '../../../lib/types';
 import { AtlasFilterRail } from '../components/ui/AtlasFilterRail';
 import { AtlasDrawnArea } from '../components/ui/AtlasDrawnArea';
+import { AtlasPalettePicker } from '../components/ui/AtlasPalettePicker';
+import { PaletteComparison } from '../components/ui/PaletteComparison';
+import { inPalette, matchProject, missingFromProject, paletteRefName } from '../../../lib/palette-match';
 import { ProjectsPanel, SpeciesPanel, type PanelSplit } from '../components/ui/AtlasResults';
 import { Icon } from '../components/ui/Icon';
 import { CellPopover, CellTip, HalftoneLegend, type CategoryLabel } from '../components/ui/HalftoneLegend';
@@ -159,7 +163,7 @@ function plural(n: number, one: string, many: string): string {
 
 /** What the results depend on: everything but the map camera and other view-only parameters. */
 function resultKey(q: AtlasQuery): string {
-  return JSON.stringify([q.q, q.species, q.match, q.filters, q.sortProjects, q.sortSpecies, q.extra.area ?? '', q.extra.palette ?? '']);
+  return JSON.stringify([q.q, q.species, q.match, q.filters, q.sortProjects, q.sortSpecies, q.extra.area ?? '', q.extra.palette ?? '', q.extra.paletteMin ?? '', q.extra.paletteMode ?? '', q.extra.paletteCultivars ?? '']);
 }
 
 export default function Atlas() {
@@ -323,6 +327,10 @@ export default function Atlas() {
     // speciesKey stands for query.species.
   }, [halftoneProjects, halftoneMeta, view.mode, view.encode, view.color, tier, speciesKey]);
   const records = useMemo(() => new Map((index?.records ?? []).map((r) => [r.key, r])), [index]);
+  const plantByKey = useMemo(() => new Map((index?.records ?? []).filter((r) => r.type === 'plant').map((r) => [r.key, r])), [index]);
+  const reference = result?.palette?.reference;
+  const anchorKey = result?.palette?.anchor?.record.card.location ? result.palette.anchor.record.key : undefined;
+  const selected = useMemo(() => (anchorKey ? [anchorKey] : []), [anchorKey]);
   // A halftone category's label: a form or project type from the vocabulary, a species by its common name, or Other.
   const categoryLabel = useMemo<CategoryLabel>(() => {
     return (id) => {
@@ -447,6 +455,9 @@ export default function Atlas() {
                   onArea={setArea}
                 />
               ),
+              'section:palette': (
+                <AtlasPalettePicker index={index} query={query} reference={reference} onQueryChange={(next) => update(next)} />
+              ),
             }}
           />
         </div>
@@ -472,7 +483,8 @@ export default function Atlas() {
             label="Map of the matching projects"
             index={index}
             features={drawn}
-            palettes={{ type: 'FeatureCollection', features: [] }}
+            palettes={false}
+            selected={selected}
             position={position}
             overlays={overlays}
             onOverlays={(ids) => {
@@ -546,8 +558,9 @@ export default function Atlas() {
         <ProjectsPanel
           rows={result.projects}
           plantFilterActive={result.plantFilterActive}
-          sort={query.sortProjects}
+          sort={effectiveProjectSort(query)}
           onSort={(sortProjects) => update({ ...query, sortProjects })}
+          palette={result.palette}
           split={split}
           onSplit={setSplit}
           hovered={pinHover}
@@ -577,7 +590,19 @@ export default function Atlas() {
           {(view) => {
             const fit: MapFit | undefined = view.type === 'plant' ? view.usedOn?.map : view.location;
             const map = MapView && fit ? <MapView compact features={fit.features} fit={fit.fit} layerList={false} label={fit.label} /> : undefined;
-            return view.type === 'plant' ? <PlantBody view={view} map={map} /> : <ProjectBody view={view} map={map} />;
+            if (view.type === 'plant') return <PlantBody view={view} map={map} />;
+            // While a reference palette is active, the project is compared with it above its schedule.
+            const project = records.get(detailKey);
+            if (!reference || !project) return <ProjectBody view={view} map={map} />;
+            const comparison = (
+              <PaletteComparison
+                name={paletteRefName(reference.settings.ref, records)}
+                match={matchProject(project, reference, plantByKey)}
+                mode={reference.settings.mode}
+                missing={missingFromProject(project, reference, plantByKey).map((k) => plantByKey.get(k)!)}
+              />
+            );
+            return <ProjectBody view={view} map={map} comparison={comparison} inPalette={(k) => inPalette(k, reference, plantByKey)} />;
           }}
         </DetailModal>
       )}

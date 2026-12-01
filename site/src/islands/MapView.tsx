@@ -43,7 +43,7 @@ import { render, type ComponentChildren } from 'preact';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { HalftoneResult, MapMode } from '../../../lib/halftone';
 import { projectFacts } from '../../../lib/map-data';
-import { BOUNDS_KEY, BOX_LAYERS, BOX_SOURCE, DETAIL_ZOOM, DRAFT_SOURCE, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
+import { BOUNDS_KEY, BOX_LAYERS, BOX_SOURCE, DETAIL_ZOOM, DRAFT_SOURCE, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, SELECTION_SOURCE, OVERLAY_BEFORE, PALETTE_LAYERS, PALETTE_SOURCE, PROJECT_LAYERS, PROJECT_SOURCE } from '../../../lib/map-style';
 import { highlightFeatures, paletteFeatures, projectFeatures, type Bounds } from '../../../lib/map-data';
 import { pickedRegions, type MapPosition } from '../../../lib/filter';
 import { activeRegion, beforeLayer, choroplethLayers, choroplethPaint, choroplethSteps, layerList, overlaySource, pickedFilter, pickedLayers, pickLayer, type LegendItem, type OverlayMeta } from '../../../lib/overlays';
@@ -97,8 +97,10 @@ export interface MapViewProps {
   index?: LibraryIndex;
   /** The projects to draw (lib/map-data.ts); every project in the index when absent. Updates redraw. */
   features?: ReturnType<typeof projectFeatures>;
-  /** The palettes to draw; every located palette in the index when neither this nor `features` is given, none when only `features` is. Updates redraw. */
-  palettes?: ReturnType<typeof paletteFeatures>;
+  /** The palettes to draw; every located palette in the index when neither this nor `features` is given, none when only `features` is; `false` leaves the palette layers out of the map altogether (the Atlas). Updates redraw. */
+  palettes?: ReturnType<typeof paletteFeatures> | false;
+  /** Projects to ring in the selection color, by key (the Atlas's reference project); redraws on change. */
+  selected?: readonly string[];
   /** States to draw as a single plant's native range. */
   nativeStates?: string[];
   /** Where the map opens; the three states when absent. */
@@ -178,7 +180,7 @@ function boxFeature([w, s, e, n]: Bounds) {
 }
 
 /** The concise Atlas popover: name, type, place, size, matched quantity, and *Open details*, which the Atlas opens in its detail modal (`data-detail`); the link is the project page. */
-function concisePopup(rec: IndexRecord | undefined, p: { key?: string; name: string; url: string; place: string; projectType?: string; status?: string; quantity?: number }): HTMLElement {
+function concisePopup(rec: IndexRecord | undefined, p: { key?: string; name: string; url: string; place: string; projectType?: string; status?: string; quantity?: number; paletteMatch?: string; reference?: boolean }): HTMLElement {
   const body = document.createElement('div');
   body.className = 'map-popup map-popup-concise';
   const name = Object.assign(document.createElement('p'), { className: 'map-popup-name', textContent: rec?.name ?? p.name });
@@ -208,7 +210,7 @@ function popupContent(rec: IndexRecord | undefined, p: { name: string; url: stri
   return body;
 }
 
-export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools, cells, legend }: MapViewProps) {
+export default function MapView({ label = 'Map of projects', overlays: initial = [], layerList: showList = true, index: given, features, palettes, nativeStates, position, fit, compact = false, onMove, filters, onPick, regionLabel, box: boxFilter, onBox, onLocate, use, fill = false, popup = 'card', highlight, selected, onHover, unsupportedNote, onOverlays, canPick, pickNoun, area, onArea, drawRequest, mode = 'pins', halftone, tools: pageTools, cells, legend }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | undefined>(undefined);
   const added = useRef(new Map<string, Promise<void>>());
@@ -269,7 +271,10 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
         }
         records.current = new Map(index.records.map((r) => [r.key, r]));
         style.sources[PROJECT_SOURCE].data = features ?? projectFeatures(index.records);
-        style.sources[PALETTE_SOURCE].data = palettes ?? (features ? { type: 'FeatureCollection', features: [] } : paletteFeatures(index.records));
+        if (palettes === false) {
+          style.layers = style.layers.filter((l: { id: string }) => !(PALETTE_LAYERS as readonly string[]).includes(l.id));
+          delete style.sources[PALETTE_SOURCE];
+        } else style.sources[PALETTE_SOURCE].data = palettes ?? (features ? { type: 'FeatureCollection', features: [] } : paletteFeatures(index.records));
         const m = new maplibregl.Map({
           container: el,
           style,
@@ -352,16 +357,16 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           popup.setLngLat(e.lngLat).setDOMContent(body).addTo(m);
         });
         // A project or a palette point opens a popup with its card.
-        for (const layer of [PROJECT_LAYERS[2], PALETTE_LAYERS[0]]) {
+        for (const layer of [PROJECT_LAYERS[2], ...(palettes === false ? [] : [PALETTE_LAYERS[0]])]) {
           m.on('click', layer, (e) => {
             const f = e.features?.[0];
             if (!f || live.current.drawing) return;
-            const p = f.properties as { key: string; name: string; url: string; place: string; quantity?: number };
+            const p = f.properties as { key: string; name: string; url: string; place: string; quantity?: number; paletteMatch?: string; reference?: boolean };
             const body = popup === 'concise' ? concisePopup(records.current.get(p.key), p) : popupContent(records.current.get(p.key), p);
             new maplibregl.Popup({ closeButton: true, maxWidth: 'none' }).setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates).setDOMContent(body).addTo(m);
           });
         }
-        for (const layer of [PROJECT_LAYERS[0], PROJECT_LAYERS[2], PALETTE_LAYERS[0]]) {
+        for (const layer of [PROJECT_LAYERS[0], PROJECT_LAYERS[2], ...(palettes === false ? [] : [PALETTE_LAYERS[0]])]) {
           m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
           m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
         }
@@ -500,7 +505,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     const m = mapRef.current;
     if (status !== 'ready' || !m || !features) return;
     m.getSource<GeoJSONSource>(PROJECT_SOURCE)?.setData(features as GeoJSONSourceSpecification['data'] & object);
-    m.getSource<GeoJSONSource>(PALETTE_SOURCE)?.setData((palettes ?? { type: 'FeatureCollection', features: [] }) as GeoJSONSourceSpecification['data'] & object);
+    if (palettes !== false) m.getSource<GeoJSONSource>(PALETTE_SOURCE)?.setData((palettes ?? { type: 'FeatureCollection', features: [] }) as GeoJSONSourceSpecification['data'] & object);
   }, [status, features, palettes]);
 
   // Pins or Halftone: show one set of project marks.
@@ -528,6 +533,15 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
     m.getSource<GeoJSONSource>(HIGHLIGHT_SOURCE)?.setData(highlightFeatures([...records.current.values()], highlight ?? []) as never);
     // highlightKey stands for highlight.
   }, [status, highlightKey]);
+
+  // Ring the selected projects (the reference project) in the selection color.
+  const selectedKey = (selected ?? []).join(',');
+  useEffect(() => {
+    const m = mapRef.current;
+    if (status !== 'ready' || !m) return;
+    m.getSource<GeoJSONSource>(SELECTION_SOURCE)?.setData(highlightFeatures([...records.current.values()], selected ?? []) as never);
+    // selectedKey stands for selected.
+  }, [status, selectedKey]);
 
   // Draw the regions the filters hold as picked, on each selectable overlay once its layers are added.
   const filterKey = JSON.stringify(filters ?? {});

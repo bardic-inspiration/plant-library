@@ -1,6 +1,7 @@
 /** What the map draws, from the index records. Client-safe. */
 import { inBox, locatedIn, matches, type Bounds } from './filter';
 import type { AtlasResult } from './atlas-query';
+import { matchFigure, type PaletteMatch } from './palette-match';
 import type { HalftoneProject } from './halftone';
 import type { IndexRecord } from './types';
 
@@ -18,6 +19,10 @@ export interface ProjectFeature {
     quantity?: number;
     /** That quantity on a 0–1 scale (square root, over the largest drawn), which the style turns into the mark's size. */
     size?: number;
+    /** With a reference palette active, the project's match as its popover states it ("86% · 12/14 palette species"). */
+    paletteMatch?: string;
+    /** True for the reference project of `palette=project/<id>`, drawn as the anchor. */
+    reference?: boolean;
   };
 }
 
@@ -28,12 +33,20 @@ export interface PaletteFeature {
   properties: { key: string; name: string; url: string; place: string };
 }
 
+/** What a drawn project carries beyond its record. */
+export interface DrawnProject {
+  quantity?: number;
+  /** The palette match line (`ProjectFeature.properties.paletteMatch`). */
+  paletteMatch?: string;
+  reference?: boolean;
+}
+
 /** What the map view draws for a result set. */
 export interface MapResults {
   /** Palettes in the results that have a site location, by key. */
   palettes: Set<string>;
   /** Projects to draw, by key: those in the results, and those listing a plant in the results, with the matching plants' quantity. */
-  projects: Map<string, { quantity?: number }>;
+  projects: Map<string, DrawnProject>;
   /** For each plant in the results, the drawn projects that list it. */
   plantProjects: Map<string, string[]>;
   /** With exactly one plant in the results, the states it is native to (v1 draws native range by state). */
@@ -95,7 +108,10 @@ export function projectFeatures(records: IndexRecord[], drawn?: MapResults): { t
     if (r.type !== 'project' || !loc) continue;
     if (drawn && !drawn.projects.has(r.key)) continue;
     const properties: ProjectFeature['properties'] = { key: r.key, name: r.name, url: r.url, projectType: String(r.card.projectType ?? ''), status: String(r.card.status ?? ''), place: String(r.card.place ?? '') };
-    const q = drawn?.projects.get(r.key)?.quantity;
+    const d = drawn?.projects.get(r.key);
+    if (d?.paletteMatch) properties.paletteMatch = d.paletteMatch;
+    if (d?.reference) properties.reference = true;
+    const q = d?.quantity;
     if (q !== undefined) {
       properties.quantity = q;
       properties.size = max > 0 ? Math.sqrt(q) / Math.sqrt(max) : 0;
@@ -125,12 +141,24 @@ export type { Bounds };
  * search active, each is sized by its matched quantity, as the v1 map sized
  * projects by the matching plants they list.
  */
-export function atlasMapResults(result: Pick<AtlasResult, 'projects' | 'plantFilterActive'>): MapResults {
-  const projects = new Map<string, { quantity?: number }>();
+export function atlasMapResults(result: Pick<AtlasResult, 'projects' | 'plantFilterActive' | 'palette'>): MapResults {
+  const projects = new Map<string, DrawnProject>();
+  const mode = result.palette?.reference.settings.mode;
+  const line = (m: PaletteMatch | undefined) => {
+    if (!m || !mode) return undefined;
+    const f = matchFigure(m, mode);
+    return `${f.percent} · ${f.fraction}`;
+  };
   for (const row of result.projects) {
     if (!row.record.card.location) continue;
-    projects.set(row.record.key, result.plantFilterActive ? { quantity: row.matchedQuantity } : {});
+    const p: DrawnProject = result.plantFilterActive ? { quantity: row.matchedQuantity } : {};
+    const match = line(row.palette);
+    if (match) p.paletteMatch = match;
+    projects.set(row.record.key, p);
   }
+  // The reference project stays on the map as the geographic anchor, never among the matches.
+  const anchor = result.palette?.anchor;
+  if (anchor?.record.card.location) projects.set(anchor.record.key, { paletteMatch: line(anchor.palette), reference: true });
   return { projects, plantProjects: new Map(), palettes: new Set() };
 }
 
@@ -255,7 +283,7 @@ export function regionUse(drawn: MapResults, records: readonly IndexRecord[], fa
  */
 export function projectFacts(
   rec: Pick<IndexRecord, 'card'> | undefined,
-  p: { place?: string; projectType?: string; status?: string; quantity?: number },
+  p: { place?: string; projectType?: string; status?: string; quantity?: number; paletteMatch?: string; reference?: boolean },
   typeLabel: (id: string) => string,
 ): string[] {
   const card = rec?.card ?? {};
@@ -267,5 +295,7 @@ export function projectFacts(
   const acres = card.sizeAcres;
   if (typeof acres === 'number' && acres > 0) lines.push(`${acres.toLocaleString('en-US')} ${acres === 1 ? 'acre' : 'acres'}`);
   if (p.quantity !== undefined) lines.push(`Matching plants: ${p.quantity.toLocaleString('en-US')}`);
+  if (p.reference) lines.push('Reference palette');
+  if (p.paletteMatch) lines.push(`Palette match: ${p.paletteMatch}`);
   return lines.filter(Boolean);
 }

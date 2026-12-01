@@ -29,6 +29,15 @@ export function samplePages(dist: string): string[] {
   if (usedView) pages.push(`?geo.state=WA&detail=plant/${usedView.replace(/\.view\.json$/, '')}`);
   const projectView = views('project')[0];
   if (projectView) pages.push(`?detail=project/${projectView.replace(/\.view\.json$/, '')}`);
+  // A reference palette (spec/v1.0.0 A5): a saved standard with cultivars, a project's list as the anchored ad hoc palette, and a Project modal compared with it.
+  const standard = existsSync(join(dist, 'palette')) ? readdirSync(join(dist, 'palette')).sort()[0] : undefined;
+  if (standard) pages.push(`?palette=palette/${standard}&paletteMin=25&paletteCultivars=1`);
+  if (projectView) {
+    const ref = `project/${projectView.replace(/\.view\.json$/, '')}`;
+    pages.push(`?palette=${ref}&paletteMin=25&paletteCultivars=1`);
+    const other = views('project')[1];
+    if (other) pages.push(`?palette=${ref}&paletteMin=25&detail=project/${other.replace(/\.view\.json$/, '')}`);
+  }
   // A palette page with its location map, when any palette's site has a location.
   const palettes = join(dist, 'palette');
   if (existsSync(palettes)) {

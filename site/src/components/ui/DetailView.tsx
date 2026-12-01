@@ -375,15 +375,16 @@ export function ProjectLocation({ view, level, map }: { view: ProjectView; level
   );
 }
 
-export function ProjectSchedule({ view, level, actions }: { view: ProjectView; level: Level; actions?: ComponentChildren }) {
+export function ProjectSchedule({ view, level, actions, comparison, inPalette }: { view: ProjectView; level: Level; actions?: ComponentChildren; comparison?: ComponentChildren; inPalette?: (key: string) => boolean }) {
   return (
     <section aria-labelledby="schedule-heading">
       <H level={level} id="schedule-heading">
         Plant schedule
       </H>
       {actions}
+      {comparison}
       <div class={level === 3 ? 'detail-schedule detail-schedule-modal' : 'detail-schedule'}>
-        <Schedule lines={view.schedule} empty="This project has no plant list yet." quantity />
+        <Schedule lines={view.schedule} empty="This project has no plant list yet." quantity inPalette={inPalette} />
       </div>
     </section>
   );
@@ -479,7 +480,12 @@ export function PlantBody({ view, map }: { view: PlantView; map?: ComponentChild
 }
 
 /** A project's whole detail in the modal: actions, summary, facts, location, schedule, list summary, compatibility, notes. */
-export function ProjectBody({ view, map }: { view: ProjectView; map?: ComponentChildren }) {
+/**
+ * A project's detail body. In the Atlas, while a reference palette is
+ * active, `comparison` sits directly above the plant schedule and
+ * `inPalette` marks the schedule's palette species.
+ */
+export function ProjectBody({ view, map, comparison, inPalette }: { view: ProjectView; map?: ComponentChildren; comparison?: ComponentChildren; inPalette?: (key: string) => boolean }) {
   return (
     <div class="detail-view" data-type={view.projectType}>
       <ActionsBar actions={view.actions} contribute={view.contribute} />
@@ -487,7 +493,7 @@ export function ProjectBody({ view, map }: { view: ProjectView; map?: ComponentC
       <Prose html={view.descriptionHtml} />
       <ProjectFacts view={view} level={3} />
       <ProjectLocation view={view} level={3} map={map} />
-      <ProjectSchedule view={view} level={3} />
+      <ProjectSchedule view={view} level={3} comparison={comparison} inPalette={inPalette} />
       <ProjectListSummary view={view} level={3} />
       <ProjectCompat view={view} level={3} />
       <FieldNotesSection notes={view.fieldNotes} level={3} />
