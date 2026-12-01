@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Plant Library is files plus a static site (P1). Entries are JSON files in
+Plant Atlas is files plus a static site (P1). Entries are JSON files in
 `content/`; scripts validate them and derive everything computable; Astro
 builds one HTML page per entry, and Preact islands for the pages that run
 in the browser: the Atlas, the contribution forms, the compare page, the
@@ -23,7 +23,8 @@ scripts/                           the npm scripts' entry points
 site/                              the Astro project (src/, public/, astro.config.mjs)
 tests/                             Vitest suites; tests/fixtures/library is a fixture library
 docs/                              this folder
-spec/v1/                           the unbuilt part of the v1 design
+spec/v1/                           the unbuilt part of the v1 design, carried forward
+spec/v1.0.0/                       the Plant Atlas stage spec (README only: A1–A6 built)
 .claude/, .github/                 session settings, hook, and skills; workflows and templates
 ```
 
@@ -45,7 +46,7 @@ Dependabot proposes upgrades ([decisions.md](decisions.md)).
 2. `lib/build-data.ts` derives values, resolves refs, computes
    back-references, extracts facets, and builds the index records. It runs
    once per process; the site's pages and the scripts share it.
-3. `npm run build:index` writes `site/public/library.json` (the lean
+3. `npm run build:index` writes `site/public/atlas.json` (the lean
    index), every full entry to `site/public/data/<type>/<id>.json` (and each
    plant list as a CSV schedule, `<id>.csv`, and each plant's and project's
    detail view, `<id>.view.json`, beside it), and

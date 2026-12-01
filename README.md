@@ -1,14 +1,15 @@
-# Plant Library
+# Plant Atlas
 
-A library of plant information for landscape architects working on the West
-Coast (Washington, Oregon, California). It stores plant and project data as
-files and builds a static site for looking plants up by criteria, building
-plant palettes and checking their compatibility, tracking where plants are
-used, and mapping that use across projects.
+A map-first atlas of what was planted where, for landscape architects
+working on the West Coast (Washington, Oregon, California). It stores plant,
+project, and palette data as files and builds a static site: the Atlas at
+`/`, with filters on the left, the map in the center, and the projects and
+species that match on the right, so a plant query also shows where it was
+used and a project query also shows what was planted there.
 
-The skeleton, the plant data model and its validation, and the Library list
-view and plant pages are built ([`docs/`](docs/README.md)). The rest of the
-design is in [`spec/v1/`](spec/v1/README.md). The library holds 473
+What is built is described in [`docs/`](docs/README.md); what is left of the
+design is in [`spec/v1/`](spec/v1/README.md) (the production dataset, a
+project's hardiness zone, and the handover's `folder` store). The library holds 473
 prototype plants from the King County and Portland native plant lists in
 `docs/`; they are fixtures, approximate and not yet checked
 ([`docs/sources.md`](docs/sources.md#the-prototype-fixture-set)), and the

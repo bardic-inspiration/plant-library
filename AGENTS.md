@@ -5,8 +5,9 @@ Rules for anyone, person or agent, changing this repo.
 ## Read first
 
 - [`docs/README.md`](docs/README.md): what is built.
-- [`spec/v1.0.0/README.md`](spec/v1.0.0/README.md) and [`spec/v1/README.md`](spec/v1/README.md): what isn't yet, and the
-  milestones.
+- [`spec/v1/README.md`](spec/v1/README.md): what isn't built yet (the
+  carried-forward v1 parts); [`spec/v1.0.0/README.md`](spec/v1.0.0/README.md):
+  the Plant Atlas milestones, all built.
 - [`docs/decisions.md`](docs/decisions.md): the principles (P1–P11) and
   every decision since.
 

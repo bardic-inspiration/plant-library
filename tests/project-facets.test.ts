@@ -6,7 +6,7 @@ import { facetValues } from '../lib/facets';
 import type { FacetDef, IndexRecord, LibraryIndex, PlantDerived } from '../lib/types';
 import { FIXTURES } from './helpers';
 
-/** Project facets, the plant "Used in" facets, project search, and the links detail pages build from them (spec/v1/library.md, #26). */
+/** Project facets, the plant "Used in" facets, project search, and the links detail pages build from them (#26). */
 
 const data = buildData({ dataRoot: FIXTURES });
 const index = data.index;

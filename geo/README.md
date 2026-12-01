@@ -16,7 +16,7 @@ them by hand. How they're used is in
 Hardiness zones aren't here yet: the USDA 2023 zone data's terms (published
 through PRISM at Oregon State) haven't been read, so the layer and
 `geo.hardinessZone` wait on that open question
-([spec/v1/map.md](../spec/v1/map.md#open-questions)).
+([spec/v1/data-model.md](../spec/v1/data-model.md#open-questions)).
 
 ## Sources
 

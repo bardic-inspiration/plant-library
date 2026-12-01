@@ -1,6 +1,6 @@
 # Docs
 
-What is built, one topic per file. Unbuilt design lives in
+What is built in Plant Atlas, one topic per file. Unbuilt design lives in
 [`spec/v1/`](../spec/v1/README.md); a PR that builds part of it deletes that
 part there and describes what now exists here.
 

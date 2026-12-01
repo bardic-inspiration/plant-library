@@ -86,7 +86,7 @@ export const DRAFT_LAYERS = ['area-draft-line', 'area-draft-corners'] as const;
 export const HALFTONE_SOURCE = 'halftone';
 export const HALFTONE_LAYERS = ['halftone-dots'] as const;
 /** Style metadata key holding the halftone's inks (token names, by color mode) and radii, which the client hands to `binHalftone`. */
-export const HALFTONE_KEY = 'plant-library:halftone';
+export const HALFTONE_KEY = 'plant-atlas:halftone';
 
 /** What the style's metadata tells the client about the halftone: ink tokens by color mode, the neutral ink, and the radii in px. */
 export interface HalftoneMeta {
@@ -97,7 +97,7 @@ export interface HalftoneMeta {
 }
 
 /** Style metadata key holding the opening view's bounds. */
-export const BOUNDS_KEY = 'plant-library:bounds';
+export const BOUNDS_KEY = 'plant-atlas:bounds';
 
 export const BASEMAP_ATTRIBUTION = '<a href="https://protomaps.com">Protomaps</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
@@ -271,7 +271,7 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
 
   return {
     version: 8,
-    name: 'Plant Library',
+    name: 'Plant Atlas',
     metadata: { [BOUNDS_KEY]: o.bounds, [OVERLAYS_KEY]: o.overlays ?? [], [HALFTONE_KEY]: halftoneMeta },
     glyphs: `${o.base}map/glyphs/{fontstack}/{range}.pbf`,
     sources: {

@@ -148,7 +148,7 @@ async function checkModal(page: Page, width: number, path: string): Promise<numb
   return n + (await axe(page, `${width}px /${path} [detail modal open]`));
 }
 
-const index = JSON.parse(readFileSync(join(dist, 'library.json'), 'utf8')) as LibraryIndex;
+const index = JSON.parse(readFileSync(join(dist, 'atlas.json'), 'utf8')) as LibraryIndex;
 const { server, url } = await serve(dist, config.site.base, 4500);
 const browser = await chromium.launch();
 let failures = 0;

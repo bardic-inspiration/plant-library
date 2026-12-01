@@ -145,8 +145,9 @@ plant lists written for the purpose. Each library holds three, checked in
 - **No site and no quantities:** *Sunny meadow standard* and *Sunny street
   standard*, firm standards.
 
-The site has no palette pages yet
-([`spec/v1/library.md`](../spec/v1/library.md)).
+Each has a palette page ([site.md](site.md#palette-page)), and the saved
+standards serve as reference palettes in the Atlas
+([site.md](site.md#reference-palette-control)).
 
 ### Licensing rules
 

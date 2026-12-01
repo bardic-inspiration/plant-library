@@ -37,7 +37,7 @@ always agree. A point outside the three states derives nothing, which is
 how the scope check will read it. Names come from the layers (each feature
 has `id` and `name`), never from entries. `geo.hardinessZone` isn't derived
 yet: the zone data's terms are an open question
-([spec/v1/map.md](../spec/v1/map.md#open-questions)).
+([spec/v1/data-model.md](../spec/v1/data-model.md#open-questions)).
 
 ## Where the rules live
 

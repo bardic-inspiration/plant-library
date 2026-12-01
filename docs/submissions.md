@@ -85,11 +85,11 @@ index. The entry points are `ContributeLinks.astro` on detail pages.
   in the prototype. Field warnings show beside their fields after the first
   try to send, and all of them in a summary.
 - **Drafts** save in local storage as the person types
-  (`plant-library:draft:<form>:<target>`), and come back with "Start over".
+  (`plant-atlas:draft:<form>:<target>`), and come back with "Start over".
   An edit's draft is kept only while `basedOn` is still the published
   entry. Files aren't kept in drafts.
 - **Who.** Name, role, and optional email, remembered in local storage
-  (`plant-library:submitter`).
+  (`plant-atlas:submitter`).
 - **Sending** builds the submission (`buildSubmission`: trimmed, empty
   parts dropped, an id from the time and three random bytes) and files it
   with its files in the configured store ([Stores](#stores)).
@@ -161,7 +161,7 @@ fails on a store with no adapter in `site/src/lib/stores/`.
 
 | Store | Files in | Results |
 |---|---|---|
-| `browser` (`stores/browser.ts`) | IndexedDB in the person's browser (`plant-library-submissions`), each submission with its files as blobs. Missing or refused IndexedDB (a private window) makes `put` reject, and the form says the submission wasn't filed. | None: a result never reaches the browser |
+| `browser` (`stores/browser.ts`) | IndexedDB in the person's browser (`plant-atlas-submissions`), each submission with its files as blobs; the first open carries over and deletes the database from before the rename (`plant-library-submissions`), as the Contribute page moves `plant-library:` storage keys to `plant-atlas:` (`lib/legacy-storage.ts`, D85). Missing or refused IndexedDB (a private window) makes `put` reject, and the form says the submission wasn't filed. | None: a result never reaches the browser |
 
 ### Bundles
 
@@ -212,8 +212,8 @@ by `import` ([Bundles](#bundles)). `npm run inbox -- list` lists it oldest
 first, with each one's kind, target, and submitter; `npm run inbox -- check <id>`
 reports each check as `pass`, `warn`, or `fail` and exits 1 when the
 submission is rejected (`--json` adds the report as JSON).
-`PLANT_LIBRARY_INBOX` names another folder to hold `inbox/` and
-`processed/`, for a run on a copy of the fixture inbox; `PLANT_LIBRARY_DATA`
+`PLANT_ATLAS_INBOX` names another folder to hold `inbox/` and
+`processed/`, for a run on a copy of the fixture inbox; `PLANT_ATLAS_DATA`
 names the library the checks read, and `based-on` reads that library's git
 history.
 

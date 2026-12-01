@@ -7,7 +7,7 @@ import { validateConfig, validateLibrary, type Report } from './validate';
 
 export interface Library {
   config: Config;
-  /** The folder holding content/ and assets/: the repo root, or a fixture library named by PLANT_LIBRARY_DATA. */
+  /** The folder holding content/ and assets/: the repo root, or a fixture library named by PLANT_ATLAS_DATA. */
   dataRoot: string;
   /** True when the data is a test fixture library rather than the library's own content. */
   fixtureData: boolean;
@@ -16,8 +16,17 @@ export interface Library {
   report: Report;
 }
 
-/** The data root for this run: PLANT_LIBRARY_DATA (relative to the repo root) or the repo root itself. */
-export function dataRootFor(root: string, dataDir = process.env.PLANT_LIBRARY_DATA): string {
+/**
+ * A `PLANT_ATLAS_<name>` environment variable, falling back to the name it
+ * had before the rename (`PLANT_LIBRARY_<name>`) so existing scripts keep
+ * working. An empty value counts as unset.
+ */
+export function atlasEnv(name: 'DATA' | 'INBOX', env: Record<string, string | undefined> = process.env): string | undefined {
+  return env[`PLANT_ATLAS_${name}`] || env[`PLANT_LIBRARY_${name}`] || undefined;
+}
+
+/** The data root for this run: PLANT_ATLAS_DATA (relative to the repo root) or the repo root itself. */
+export function dataRootFor(root: string, dataDir = atlasEnv('DATA')): string {
   return dataDir ? resolve(root, dataDir) : root;
 }
 

@@ -117,7 +117,7 @@ describe('the Atlas’s modal actions', () => {
       'fetch',
       vi.fn(async (input: string) => {
         const u = String(input);
-        if (u.endsWith('library.json')) return response(index);
+        if (u.endsWith('atlas.json')) return response(index);
         if (u.endsWith('map/style.json')) return response({ metadata: {} });
         const m = /data\/(\w+\/[\w-]+)\.view\.json$/.exec(u);
         const view = m && detailView(m[1], data);

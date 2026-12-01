@@ -69,7 +69,7 @@ if (!existsSync(dist)) {
   console.error('site/dist is missing. Run `npm run build` first.');
   process.exit(1);
 }
-const index = JSON.parse(readFileSync(join(dist, 'library.json'), 'utf8')) as LibraryIndex;
+const index = JSON.parse(readFileSync(join(dist, 'atlas.json'), 'utf8')) as LibraryIndex;
 
 /** What the Atlas should show for a query string: project and used-species counts, and located projects drawn (with a reference project's anchor). */
 function expected(search: string) {

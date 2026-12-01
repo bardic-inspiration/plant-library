@@ -294,7 +294,7 @@ export interface PlantDerived {
   companions?: Companion[];
 }
 
-/** One lean record per entry in site/public/library.json. */
+/** One lean record per entry in site/public/atlas.json. */
 export interface IndexRecord {
   key: string;
   type: string;

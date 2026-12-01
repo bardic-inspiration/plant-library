@@ -13,6 +13,10 @@ each PR that builds a part deletes it here, describes what now exists in
 [`docs/decisions.md`](../../docs/decisions.md). Parts with an open question
 are not built until that question is answered.
 
+**A1–A6 are built.** Every area file has been deleted; this README stays as
+the record of what v1.0.0 set out to do and how each goal is checked. What
+is left of the earlier v1 design is in [`spec/v1/`](../v1/README.md).
+
 ## What Plant Atlas is
 
 A static, map-first analysis and reference tool for landscape architects who
@@ -109,19 +113,16 @@ Confirmed during spec drafting and review:
   palettes live directly in the Atlas Reference palette control
   (built: [docs/site.md](../../docs/site.md#v1-links), D84).
 - **Rename and migration:** `plant-library` becomes **`plant-atlas`** (**Plant
-  Atlas**), and `spec/v1/library.md` and `spec/v1/map.md` are superseded
-  ([migration.md](migration.md)); `/` is the map-first Atlas, `/map/`
-  redirects to `/` keeping its query string and hash, and the top bar is
-  **Atlas · Contribute · About** (built: [docs/site.md](../../docs/site.md#v1-links)).
+  Atlas**), with fallbacks for the old environment variables and browser
+  storage, and `spec/v1/library.md` and `spec/v1/map.md` are retired (built:
+  [docs/workflow.md](../../docs/workflow.md#ci), D85); `/` is the
+  map-first Atlas, `/map/` redirects to `/` keeping its query string and
+  hash, and the top bar is **Atlas · Contribute · About** (built:
+  [docs/site.md](../../docs/site.md#v1-links), D84).
 
 ## Areas
 
-One file per area. Each has front matter naming its dependencies and the
-sections Goal, Design, Cases, Done when, Open questions, and Out of scope.
-
-| File | Covers |
-|---|---|
-| [`migration.md`](migration.md) | `plant-library` → `plant-atlas` rename, fate of every `spec/v1/` file |
+None left: the last, `migration.md`, was built in A6 and deleted (D85).
 
 ## UX goals and measurable criteria
 
@@ -149,11 +150,11 @@ its hardest case.
 | A3 | Halftone dot density map | Built ([docs/map.md](../../docs/map.md#halftone-mode), D76–D79): Pins / Halftone mode switch, zoom-adaptive hexagonal halftone engine (`lib/halftone.ts`), count vs. quantity encoding, form / project-type / selected-species color coding, multi-ink rosettes, `--map-halftone-*` tokens, halftone legend & cell drill-down, 500-project scale test, retiring the v1 `plant-use` choropleth | — |
 | A4 | Detail modals | Built ([docs/site.md](../../docs/site.md#detail-modals), D80–D81): the dialog, `detail` URL and history, on-demand loading of each entry's detail view, *Open in new tab*, the complete Plant & Project contents shared with the standalone pages (`lib/detail-view.ts`), and contextual Atlas actions ("Filter Atlas to this species", trait and fact values, "Use plant list as reference palette"); the Project modal's palette comparison was built with A5 | — |
 | A5 | Reference palettes & matching | Built ([docs/site.md](../../docs/site.md#reference-palette-control), D82–D83): `lib/palette-match.ts` (`Contains` / `From palette` by species or quantity, `Include cultivars`), URL state, the query's palette filter and reference anchor, palettes out of top-level browsing and the Atlas map's layers, the saved standard + ad hoc (project, selected species, CSV) Reference palette control, match % on project rows, `In palette` badges, the Project modal comparison, and the map's match popover and anchor ring | — |
-| A6 | Rename & migration | `plant-library` → `plant-atlas` rename (`config/site.json`, `package.json`, base path, storage/env fallbacks, docs), removing `/workspace/` and *Add to list* / *Open in workspace*, `/map/` → `/` query-preserving redirect, legacy query param mapping, streamlined top bar, retiring superseded `spec/v1/` files | [`migration.md`](migration.md) |
+| A6 | Rename & migration | Built ([docs/site.md](../../docs/site.md#v1-links), [docs/workflow.md](../../docs/workflow.md#ci), D84–D85): `plant-library` → `plant-atlas` rename (`config/site.json`, `package.json`, base path, storage/env fallbacks, docs), removing `/workspace/` and *Add to list* / *Open in workspace*, `/map/` → `/` query-preserving redirect, legacy query param mapping, streamlined top bar, retiring superseded `spec/v1/` files | — |
 
 ## Open questions
 
-None. Every area in `spec/v1.0.0/` is settled and ready for A1–A6 pilots.
+None.
 
 ## Deferred (recorded with intent)
 

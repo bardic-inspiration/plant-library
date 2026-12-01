@@ -7,7 +7,7 @@
  * bundle exported from the browser store into inbox/, and re-encode one of a
  * submission's images into the library with `image`; `close` one with its
  * result, moving it to processed/, and `compare` processed/ with the fixture
- * inbox's expected results. PLANT_LIBRARY_INBOX names the folder holding
+ * inbox's expected results. PLANT_ATLAS_INBOX (or PLANT_LIBRARY_INBOX) names the folder holding
  * inbox/ and processed/ (default: the repo root), for a fixture run.
  */
 import { execFileSync } from 'node:child_process';
@@ -16,11 +16,12 @@ import { join, resolve } from 'node:path';
 import { repoRoot } from '../../lib/config';
 import { placeImage } from '../../lib/image';
 import { checkSubmission, formatCheck, importBundle, listInbox } from '../../lib/inbox';
-import { dataRootFor, loadLibrary } from '../../lib/library';
+import { atlasEnv, dataRootFor, loadLibrary } from '../../lib/library';
 import { closeSubmission, compareRun, loadExpected } from '../../lib/result';
 
 const root = repoRoot();
-const inboxRoot = process.env.PLANT_LIBRARY_INBOX ? resolve(root, process.env.PLANT_LIBRARY_INBOX) : root;
+const inboxDir = atlasEnv('INBOX');
+const inboxRoot = inboxDir ? resolve(root, inboxDir) : root;
 const dirs = { inbox: join(inboxRoot, 'inbox'), processed: join(inboxRoot, 'processed') };
 const [command, arg, arg2, arg3] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const json = process.argv.includes('--json');

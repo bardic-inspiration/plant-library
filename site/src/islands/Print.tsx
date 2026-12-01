@@ -52,9 +52,9 @@ export function readRequest(search: string): Request {
 function useIndex(): { index?: LibraryIndex; error?: string } {
   const [state, setState] = useState<{ index?: LibraryIndex; error?: string }>({});
   useEffect(() => {
-    fetch(url('library.json'), { cache: 'no-cache' })
+    fetch(url('atlas.json'), { cache: 'no-cache' })
       .then((r) => {
-        if (!r.ok) throw new Error(`The library index didn't load (${r.status}).`);
+        if (!r.ok) throw new Error(`The Atlas index didn't load (${r.status}).`);
         return r.json() as Promise<LibraryIndex>;
       })
       .then((index) => setState({ index }))

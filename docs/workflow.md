@@ -40,7 +40,10 @@ rules, and `main` is always complete (P1, P8, P11).
   cached; a failed cut is a warning, D42), build, check the built site's links,
   and keep `site/dist` as the `site` artifact for 30 days. A second job
   publishes the library's own build (`npm run build`, from `content/`) to
-  GitHub Pages at `/plant-library/`, so the draft can be viewed; its
+  GitHub Pages at `/plant-atlas/`, so the draft can be viewed (Pages serves a
+  repository at `/<name>/`, so the repository is named `plant-atlas` to match
+  `base` in `config/site.json`; GitHub redirects the old `plant-library` git
+  and web URLs, D85); its
   prototype plants are fixtures, so every page carries the banner (D28). Pages must
   be on, with "GitHub Actions" as its source (Settings → Pages).
 - **`labeler.yml`** adds area labels by path: `ui`, `data`, `map`, `ci`,
@@ -70,7 +73,7 @@ use, the copy works through its handover checklist:
 
 - remove the fixture projects and palettes;
 - clear or replace everything `npm run coverage` lists as non-commercial;
-- set `base` (`/plant-library/` here, for GitHub Pages) and
+- set `base` (`/plant-atlas/` here, for GitHub Pages) and
   `basemap.maxZoom` in `config/site.json` for the internal server;
 - remove the Pages job from `deploy.yml`;
 - decide the copy's own license notice.

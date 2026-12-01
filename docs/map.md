@@ -171,12 +171,12 @@ of its facets, and a choropleth's `regions` as below.
 The boundary overlays draw the same committed `geo/` files the build
 derives geography from (P3, D41). Places stay derivation-only. Hardiness
 zones join the registry once their data's terms are read
-([spec](../spec/v1/map.md#open-questions)).
+([spec](../spec/v1/data-model.md#open-questions)).
 
 `build:map` turns the registry into the style: `prepareOverlays`
 (`lib/overlays-load.ts`) builds each overlay's MapLibre layers and legend
 from its tokens (`overlayLayers` and `overlayLegend` in `lib/overlays.ts`)
-and writes them into the style's metadata (`plant-library:overlays`), and
+and writes them into the style's metadata (`plant-atlas:overlays`), and
 writes each overlay's data to `site/public/map/overlays/<id>.json`, still
 TopoJSON, keeping only each feature's `id` and `name`. A palette overlay's
 features also get a color index (`pi`), chosen by greedy coloring over
@@ -352,7 +352,7 @@ the **Halftone** field, switched on the map's toolbar (D77):
   `--map-line-halftone` (0.75 px). `build:map` writes the inks by color
   mode (forms and project types from `content.css`'s accents, in
   vocabulary order; the six species inks), the neutral, and the radii into
-  the style's metadata (`plant-library:halftone`, `HalftoneMeta`), which
+  the style's metadata (`plant-atlas:halftone`, `HalftoneMeta`), which
   the page reads and hands to `binHalftone`, so colors stay token names
   until the style draws them.
 - **Native range.** With a plant filter and exactly one species in the

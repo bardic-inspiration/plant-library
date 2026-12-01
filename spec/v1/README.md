@@ -1,16 +1,31 @@
-# v1 stage spec
+# v1 stage spec (archive)
 
-The design for Plant Library v1. M1, M3, and M8 are built; M2 apart from
-its plant data; M4, M5, and M6 apart from the hardiness zone layer and what
-it feeds (a project's zone, the zone overlay, the workspace's zone from its
-location); and M7 apart from the `folder` store. What exists is described
-in [`docs/`](../../docs/README.md), and this folder holds the rest. It
-follows the stage-spec convention of
-`ttrpg-library` (TL below): it holds only unbuilt design, and the PR that
-builds a part deletes it here and describes what now exists in `docs/`. The
-stage is finished when only this README is left.
+The design for Plant Library v1, now **Plant Atlas**. Milestones M1–M8 are
+built, and the v1 interface (the list view, the `/map/` view, and the
+workspace) has been replaced by the map-first Atlas, whose design is
+[`spec/v1.0.0/`](../v1.0.0/README.md) and whose built form is described in
+[`docs/`](../../docs/README.md). This folder now holds only the v1 parts the
+Atlas didn't supersede, carried forward until they are built
+([D85](../../docs/decisions.md)):
 
-## What the library is
+| File | Covers |
+|---|---|
+| [`data-model.md`](data-model.md) | A project's hardiness zone and the zone layer it needs, waiting on the zone data's terms (D33) |
+| [`sources.md`](sources.md) | The source survey, the production dataset (a later stage), the PDF plant-list import workflow, image sourcing |
+| [`submissions.md`](submissions.md) | The `folder` store, and the handover questions |
+
+The superseded `library.md` (the list view and workspace) and `map.md` (the
+v1 map, whose hardiness zone layer moved to `data-model.md`) are retired.
+The stage spec convention still holds: the PR that builds a part deletes it
+here and describes what now exists in `docs/`, and the stage is finished
+when only this README is left. Its principles (P1–P11) are in
+[`docs/decisions.md`](../../docs/decisions.md#principles).
+
+## What the library is (v1)
+
+Plant Atlas reframes these around the map
+([spec/v1.0.0](../v1.0.0/README.md#what-plant-atlas-is)); the scope, the
+prototype, and the data stages below still hold.
 
 A static site, built from files in this repo, for landscape architects:
 
@@ -80,86 +95,14 @@ lists ([sources.md](sources.md#import-workflow)), is deferred to a later
 version, with the production dataset. No v1 milestone waits on it, and
 every v1 "Done when" is met with fixtures.
 
-## Principles
-
-Carried from TL's `docs/decisions.md`, renumbered, with two that are new here
-(P5, P6).
-
-| | Principle | Meaning |
-|---|---|---|
-| P1 | Files are the database | One JSON file per entry, reviewed as a diff. Static build on GitHub Actions, served as static files; no runtime services, accounts, or in-browser editing of the library. Contributions arrive as submissions and enter by a PR. |
-| P2 | Fail closed | Technical data is strict: an unknown key or malformed value fails CI. Tags stay open. |
-| P3 | One source per fact | Each value is stored once. Anything computable (display names, a project's county, how often a plant is used) is derived at build, never stored. |
-| P4 | Configuration over code | A new type, facet, map overlay, or data source is a data or file addition. |
-| P5 | Facts with provenance | Every technical value on a plant cites a registered source. We record facts in our own schema and write our own prose; we don't copy a source's text. Applied in full to production data; prototype fixtures follow the lighter rules under [Data stages](#data-stages). |
-| P6 | Geography is derived | An entry stores coordinates or region codes only. Names, regions, and zones come from boundary data at build. |
-| P7 | Templates own presentation | Entries hold content; templates hold wording, order, units, and typography. |
-| P8 | Enforced, not by convention | Lanes, schemas, provenance, links, and accessibility are checked by CI. |
-| P9 | Cheap, safe refinement | The look is tuned through tokens and a style guide, with WCAG 2.2 AA checked automatically. |
-| P10 | Weight follows the selection | Pages load a lean index; full entries, images, and map layers load only when asked for. |
-| P11 | A durable record | Sessions have no memory, so decisions live in the repo, issues, and PRs. |
-
-## Areas
-
-One file per area. Each has front matter naming the areas it depends on, and
-these sections in order: Goal, Design, Cases, Done when, Open questions, Out
-of scope (Goal and Design required).
-
-| File | Covers |
-|---|---|
-| [`data-model.md`](data-model.md) | A project's hardiness zone, the one derived value left |
-| [`sources.md`](sources.md) | The source survey, the production dataset (a later stage), the import workflow |
-| [`library.md`](library.md) | The workspace's zone from its location |
-| [`map.md`](map.md) | The hardiness zone layer and overlay |
-| [`submissions.md`](submissions.md) | The `folder` store, and the handover questions |
-
-## Milestones
-
-Each is a tracking issue with ordered sub-issues once the repo has issues. A
-milestone's "done when" is the union of the "Done when" items its areas list
-for it.
-
-| | Milestone | Builds |
-|---|---|---|
-| M1 | Skeleton | Built: tooling, lanes, CI, deploy, docs, the site ([docs/workflow.md](../../docs/workflow.md)) |
-| M2 | Plants | Built: the plant type, validation, the source registry, and a prototype fixture set of 473 plants from the King County guide and the Portland Plant List ([docs/sources.md](../../docs/sources.md#the-prototype-fixture-set)) |
-| M3 | Library | Built: list view, filter tree, search, plant pages, styling ([docs/site.md](../../docs/site.md)) |
-| M4 | Projects | Built: the project schema, validation, derived values, and fixture projects ([docs/content-model.md](../../docs/content-model.md#project), [docs/sources.md](../../docs/sources.md#fixture-projects)); geography apart from hardiness zones ([docs/geography.md](../../docs/geography.md)); project pages, project facets, the cross-type filters, project search, and plant and project links ([docs/site.md](../../docs/site.md)). `data-model.md`: a project's hardiness zone |
-| M5 | Map | Built: engine, basemap extract, style from tokens, glyphs, project clustering, the overlay registry with its boundary overlays, the `/map/` view, region filters, and small maps on detail pages ([docs/map.md](../../docs/map.md), [docs/site.md](../../docs/site.md#v1-links)). `map.md`: the hardiness zone layer and overlay |
-| M6 | Palettes | The compatibility function, the palette type with its derived values, the fixture palettes, palette pages and cards, the palette facet, palette points on the map, the compatibility panel, the workspace, and the exports and print view: built ([docs/content-model.md](../../docs/content-model.md#palette), [docs/sources.md](../../docs/sources.md#fixture-palettes), [docs/site.md](../../docs/site.md#palette-page), [docs/site.md](../../docs/site.md#exports-and-print)). `library.md`: the workspace's zone from its location |
-| M7 | Contributions | The submission schema, edit differences, the inbox's `list`, `check` with all its mechanical checks, and `image` re-encoding, field notes with the `staff-observation` source and contributor credit, the contribution forms, the `browser` store with bundles and `inbox import`, results with `close` and `compare`, and the `integrate` skill with its fixture inbox: built ([docs/submissions.md](../../docs/submissions.md), [docs/routines.md](../../docs/routines.md)). `submissions.md`: the `folder` store, which waits on a handover question |
-| M8 | Analysis | The analysis functions and companions, and the plant-page figures with companions in the workspace: built ([docs/content-model.md](../../docs/content-model.md#distribution-analysis), [docs/site.md](../../docs/site.md#plant-page)). The use choropleth and the per-region view: built ([docs/map.md](../../docs/map.md#the-use-choropleth), [docs/site.md](../../docs/site.md#v1-links)). Comparison of two plants or two regions: built ([docs/site.md](../../docs/site.md#compare-page)) |
-
-Each milestone starts with a pilot on its hardest cases, which is expected to
-turn up amendments to this spec.
-
-## Decisions to confirm
-
-The design brief left room for these; each is decided in its area file and
-listed here so the owner can overrule it in review.
-
-- **A third type, `palette`,** holds saved plant lists that aren't tied to a
-  project ([docs/content-model.md](../../docs/content-model.md#palette)).
-- **A project's plant list may name a plant the library doesn't hold yet**,
-  as plain text, so real plant lists can be entered before every species is
-  sourced ([docs/content-model.md](../../docs/content-model.md#references)).
-- **Feet and US units are stored**; the site shows metric beside them
-  ([docs/content-model.md](../../docs/content-model.md#plant)).
-- **MapLibre GL JS with PMTiles** powers the map ([docs/map.md](../../docs/map.md#engine)).
-- **No dark theme** ([docs/styling.md](../../docs/styling.md)).
-- **Professional opinion is kept beside published facts, not over them**:
-  field notes, and a `staff-observation` source for traits no source covers
-  ([docs/submissions.md](../../docs/submissions.md#professional-opinion)).
-- **Sources with a non-commercial restriction may be used in the
-  prototype, flagged**, so they can be found and cleared before commercial
-  use ([docs/sources.md](../../docs/sources.md#licensing-rules)).
-
 ## Open questions
 
-Collected from the area files; no part with an open question is built.
+Collected from the carried-forward files; no part with an open question is
+built.
 
-1. The PDF plant-list import workflow; only M7's plant list attachment
-   depends on it. ([sources.md](sources.md#open-questions))
+1. The PDF plant-list import workflow; only the plant list attachment on a
+   submission depends on it. ([sources.md](sources.md#open-questions))
 2. Image sourcing. ([sources.md](sources.md#open-questions))
-3. At handover: how the browser writes to the server folder, and where the
+3. Hardiness zone data terms. ([data-model.md](data-model.md#open-questions))
+4. At handover: how the browser writes to the server folder, and where the
    routine runs. ([submissions.md](submissions.md#open-questions))

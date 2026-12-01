@@ -123,12 +123,12 @@ describe('the round trip', () => {
 describe('print links', () => {
   it('opens a list, named plants, or the Atlas results in the print view', () => {
     const list = fromPalette('bioswale-bottom');
-    expect(printListUrl(list)).toMatch(/^\/plant-library\/print\/\?list=/);
-    expect(printListUrl(list, true)).toMatch(/^\/plant-library\/print\/\?sheets=1&list=/);
+    expect(printListUrl(list)).toMatch(/^\/plant-atlas\/print\/\?list=/);
+    expect(printListUrl(list, true)).toMatch(/^\/plant-atlas\/print\/\?sheets=1&list=/);
     expect(decodeList(new URLSearchParams(printListUrl(list).split('?')[1]).get(SHARE_PARAM)!)!.lines).toEqual(list.lines);
-    expect(printPlantsUrl(['plant/carex-obnupta'])).toBe('/plant-library/print/?plants=plant%2Fcarex-obnupta');
-    expect(printResultsUrl('?plant.form=shrub&q=a')).toBe('/plant-library/print/?sheets=1&plant.form=shrub&q=a');
-    expect(printResultsUrl('')).toBe('/plant-library/print/?sheets=1');
+    expect(printPlantsUrl(['plant/carex-obnupta'])).toBe('/plant-atlas/print/?plants=plant%2Fcarex-obnupta');
+    expect(printResultsUrl('?plant.form=shrub&q=a')).toBe('/plant-atlas/print/?sheets=1&plant.form=shrub&q=a');
+    expect(printResultsUrl('')).toBe('/plant-atlas/print/?sheets=1');
   });
 });
 
@@ -137,7 +137,7 @@ describe('cut sheets', () => {
     const b = data.byKey.get('plant/mahonia-aquifolium')!;
     const s = cutSheet(b.key, { summary: b.entry.summary, data: b.entry.data as unknown as PlantData });
     expect(s.name).toBe('Mahonia aquifolium');
-    expect(s.image?.src).toBe('/plant-library/assets/images/plant/mahonia-aquifolium/1.jpg');
+    expect(s.image?.src).toBe('/plant-atlas/assets/images/plant/mahonia-aquifolium/1.jpg');
     expect(s.image?.credit).toMatch(/^Generated test image, /);
     expect(s.groups.map((g) => g.title)[0]).toBe('Size and habit');
     expect(s.groups[0].rows[0]).toEqual({ label: 'Form', text: 'Shrub' });

@@ -158,7 +158,7 @@ describe('plant lists', () => {
 
 describe('back-references', () => {
   it('a plant’s refBy lists the projects whose lists include it', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'plant-library-'));
+    const dir = mkdtempSync(join(tmpdir(), 'plant-atlas-'));
     try {
       cpSync(FIXTURES, dir, { recursive: true });
       mkdirSync(join(dir, 'content', 'project'), { recursive: true });
