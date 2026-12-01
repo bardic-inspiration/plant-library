@@ -97,7 +97,7 @@ Confirmed during spec drafting and review:
   `{palette}`** (compliance, by species or quantity)—with an **Include
   cultivars** toggle; an ad hoc reference project stays pinned as a
   `Reference` anchor at the top of the Projects panel and outlined on the map,
-  separate from the match count ([palettes.md](palettes.md#percent-of-palette-matching)).
+  separate from the match count ([docs/site.md](../../docs/site.md#atlas), D82).
 - **Unused catalog species:** when plant filters or search are active,
   matching species with `0` matching projects appear **inline** at the bottom
   of the Species panel (`0 projects · 0 plants`) rather than hidden behind a
@@ -149,7 +149,7 @@ its hardest case.
 | A2 | Spatial filter tools | Built ([docs/site.md](../../docs/site.md#spatial-filters), [docs/map.md](../../docs/map.md#drawn-area), D74–D75): State & Ecoregion map picking synced with the Spatial filter section, Drawn area polygon/rectangle tool, point-in-polygon filtering (`lib/spatial.ts`), `area` URL encoding & legacy `bbox` compatibility | — |
 | A3 | Halftone dot density map | Built ([docs/map.md](../../docs/map.md#halftone-mode), D76–D79): Pins / Halftone mode switch, zoom-adaptive hexagonal halftone engine (`lib/halftone.ts`), count vs. quantity encoding, form / project-type / selected-species color coding, multi-ink rosettes, `--map-halftone-*` tokens, halftone legend & cell drill-down, 500-project scale test, retiring the v1 `plant-use` choropleth | — |
 | A4 | Detail modals | Built ([docs/site.md](../../docs/site.md#detail-modals), D80–D81): the dialog, `detail` URL and history, on-demand loading of each entry's detail view, *Open in new tab*, the complete Plant & Project contents shared with the standalone pages (`lib/detail-view.ts`), and contextual Atlas actions ("Filter Atlas to this species", trait and fact values, "Use plant list as reference palette"); the Project modal's palette comparison moved to [`palettes.md`](palettes.md) (A5) | — |
-| A5 | Reference palettes & matching | Removing palettes from top-level browsing/map points, saved standard + ad hoc reference palette picker, dual-mode percent-of-palette matching (`Contains` / `From palette`) with `Include cultivars` toggle, match % on project rows and in Project modals | [`palettes.md`](palettes.md) |
+| A5 | Reference palettes & matching | Matching built ([docs/site.md](../../docs/site.md#atlas), D82): `lib/palette-match.ts` (`Contains` / `From palette` by species or quantity, `Include cultivars`), URL state, and the query's palette filter and reference anchor. Remaining: removing palettes from top-level browsing/map points, the saved standard + ad hoc Reference palette control, match % on project rows, `In palette` badges, the Project modal comparison, and the map anchor | [`palettes.md`](palettes.md) |
 | A6 | Rename & migration | `plant-library` → `plant-atlas` rename (`config/site.json`, `package.json`, base path, storage/env fallbacks, docs), removing `/workspace/` and *Add to list* / *Open in workspace*, `/map/` → `/` query-preserving redirect, legacy query param mapping, streamlined top bar, retiring superseded `spec/v1/` files | [`migration.md`](migration.md) |
 
 ## Open questions

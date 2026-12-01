@@ -47,49 +47,10 @@ A user can load a reference palette into the Atlas filter from two sources:
      `species` selection, or importing a CSV schedule right inside the
      Reference palette panel—reusing `linesFromCsv` from `lib/export.ts`, P3).
 
-### Percent-of-palette matching
-
-`lib/palette-match.ts` computes match percentages as pure functions over the
-index, supporting **two plain-language modes** so both design-firm
-kit-of-parts comparisons and public-agency / university approved-list
-compliance checks work cleanly without statistical jargon:
-
-Let `S_R` be the set of distinct library species refs in the reference palette
-`R`, and `S_P` be the set of distinct library species refs on candidate
-project `P` (with quantities `q_P(s)`).
-
-| Mode | UI wording | URL `paletteMode` | Formula |
-|---|---|---|---|
-| **Coverage** *(default)* | `Contains ≥ [75%] of {palette}` | `contains` *(default, omitted)* | `|S_P ∩ S_R| / |S_R| × 100%` |
-| **Compliance (by species)** | `≥ [75%] of project is from {palette}` | `from` | `|S_P ∩ S_R| / |S_P| × 100%` |
-| **Compliance (by quantity)** | `≥ [75%] of project plants (qty) are from {palette}` | `from-qty` | `sum(q_P(s) for s in S_P ∩ S_R) / sum(q_P(s) for s in S_P) × 100%` |
-
-- **Considered and not chosen:** Jaccard overlap (`|S_P ∩ S_R| / |S_P ∪ S_R|`)
-  is counter-intuitive against a percentage threshold (a park containing 9 of
-  10 palette species plus 10 others scores 45% rather than 90%).
-
-#### Include cultivars toggle
-
-- **`Include cultivars & varieties`** checkbox inside the Reference palette
-  control (`paletteCultivars=1`, off by default):
-  - **Off (default):** exact `plant/<id>` ref matching.
-  - **On (`paletteCultivars=1`):** normalizes cultivars and infraspecific
-    varieties to their parent `genus + species` when checking membership
-    (e.g., *Acer circinatum* `'Pacific Fire'` on a project matches *Acer
-    circinatum* in a standard palette, and vice versa). Hybrids without a
-    species epithet continue matching by exact ref.
-
-#### Edge-case rules
-
-- **Deduplication by size:** a species listed at multiple container sizes
-  (`#1`, `#5`) counts **once** in `S_P` and `S_R`; in `from-qty` mode, its
-  quantities sum across sizes (consistent with D36, D65).
-- **Unsourced plain-text names:** plain-text entries in `plantList` that do
-  not resolve to a library `plant/<id>` ref are excluded from both `S_P` and
-  `S_R` (never silently treated as non-matching species), and the comparison
-  note states how many unsourced names were skipped (consistent with D36).
-- **Empty palette:** a reference palette with 0 resolved species refs produces
-  no matches and displays a clear note rather than dividing by zero.
+Matching itself, its URL parameters, and the query's palette filter,
+anchor, and `In palette` flags are built
+([docs/site.md](../../docs/site.md#atlas), D82). What follows is the
+interface over them.
 
 ### UI and map display
 
@@ -111,9 +72,8 @@ project `P` (with quantities `q_P(s)`).
      **`86%`** (`12/14 palette species`) in `contains` mode, **`92%`** (`11/12
      project species`) in `from` mode, or **`95%`** (`950/1,000 plants`) in
      `from-qty` mode.
-   - Projects sort by **Palette match (high → low)** automatically when a
-     palette filter is applied (ties broken by shared species count, then
-     name).
+   - The Projects sort shows **Palette match** while a palette is
+     active (the query already sorts that way, D82), with Name hidden.
    - **Ad hoc reference project anchor:** when the reference palette comes
      from a project (`palette=project/<id>`), that project stays pinned at
      the top of the Projects panel tagged `Reference` (never hidden, never
@@ -130,7 +90,7 @@ project `P` (with quantities `q_P(s)`).
    of the modals, #109):
    - A compact comparison bar sits directly above the plant schedule showing
      the project's match percentage and exact fraction
-     ([percent-of-palette matching](#percent-of-palette-matching)).
+     (`matchProject`, `lib/palette-match.ts`).
    - **Missing from project:** a collapsible list of reference palette
      species absent from this project (clickable to inspect each plant in
      place, `data-detail`).
@@ -170,11 +130,6 @@ project `P` (with quantities `q_P(s)`).
 
 ## Done when
 
-- `lib/palette-match.ts` has pure unit tests for `contains`, `from`, and
-  `from-qty` modes, `Include cultivars` roll-up, ad hoc reference project
-  anchoring (pinned and excluded from match count), threshold filtering,
-  tie-breaking sort, size deduplication, unsourced name handling, empty
-  palette handling, and URL round-trips.
 - Palettes are removed from top-level Atlas results and map points; saved
   standards and ad hoc project/CSV palettes load cleanly in the Reference
   palette control.

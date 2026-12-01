@@ -98,6 +98,36 @@ no footer and no page scroll (`app` on `Base.astro`).
   A legacy v1 `bbox=w,s,e,n` becomes the equivalent rectangle when no
   `area` is given and is never kept itself. Drawing, showing, and clearing
   it are under [Spatial filters](#spatial-filters).
+- **Reference palette** (`palette`, `lib/palette-match.ts`, D82): a
+  comparison lens over the projects. The reference is a saved standard
+  (`palette=palette/<id>`), another project's list
+  (`palette=project/<id>`), or the selected species (`palette=custom`,
+  which then serves as the palette and no longer filters the panels). Let
+  `S_R` be the palette's distinct library species and `S_P` a project's:
+  *Contains* (`paletteMode` omitted, the default) is `|S_P ∩ S_R| / |S_R|`,
+  *From palette* (`from`) is `|S_P ∩ S_R| / |S_P|`, and *From palette by
+  quantity* (`from-qty`) is the shared species' plants over all the
+  project's plants. A project passes when its exact percentage meets
+  `paletteMin` (an integer 1–100, 75 when none is given), compared without
+  rounding. A species listed at several sizes counts once, its quantities
+  summed. Unsourced names, and refs to plants the library lacks, count on
+  neither side and are reported as skipped. A palette with no species, or a
+  ref that names no palette or project, matches no project; a project with
+  no species (or, in `from-qty`, no quantities) has no percentage.
+  *Include cultivars & varieties* (`paletteCultivars=1`) counts a plant
+  with a species epithet (cultivar, variety, subspecies, or a named hybrid
+  like *Salix* × *sepulcralis*) as its genus and species, on both sides;
+  a plant with none (*Rosa* 'Radrazz') still matches only itself. While a
+  palette is active each project row carries its match (shared species,
+  the fraction, the percentage), each species row whether it is in the
+  palette, and the Projects panel sorts by palette match (percentage high
+  to low, then shared species, then name) unless a sort other than Name
+  was chosen. A reference project is returned apart as the anchor, with
+  its own match, whatever the other filters, and never among the
+  matches. The palette ANDs with every other filter, and the facet counts
+  follow it. The Reference palette control, the rows' figures, the
+  Project modal's comparison, and the map's anchor ring are A5's
+  remaining part (`spec/v1.0.0/palettes.md`).
 - **Search and filters** (`lib/atlas-search.ts`, D72): one combobox above
   the tree suggests, grouped, **Combined filters**, **Species**,
   **Projects**, **Regions**, **Traits & Types**, and **Standard palettes**.
@@ -153,9 +183,10 @@ no footer and no page scroll (`app` on `Base.astro`).
   `plant.*`, `project.*`, `tag.*`, `geo.state`, `geo.ecoregion`,
   `sortProjects`, `sortSpecies`, `area` (canonical, from `bbox` too),
   `overlays` (the overlays switched on), `map=halftone`, `encode`, and
-  `color` (each only when not its default), `center`, and `zoom`; other
-  parameters (`palette…`, `detail`) pass through for the milestones
-  that read them. A filter, a
+  `color` (each only when not its default), `center`, and `zoom`,
+  `palette` with `paletteMin` (always written), `paletteMode` and
+  `paletteCultivars=1` (when not their defaults; none kept without a
+  valid `palette`); `detail` passes through. A filter, a
   chip, a sort, or a suggestion pushes a history entry; search text, the
   camera, overlays, and the map display replace it; Back and Forward
   restore the query.
