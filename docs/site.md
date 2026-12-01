@@ -127,8 +127,17 @@ no footer and no page scroll (`app` on `Base.astro`).
   every passing project that lists it (`projectsListing`); a pointer on a
   project mark highlights its row. A project mark opens a concise popover
   (name, type, place, *Open details*). The layer list and legends float
-  over the map behind an *Overlays* button, on a toolbar with *Draw area*
-  (and *Clear drawn area* while there is one).
+  over the map behind an *Overlays* button, on a toolbar with the *Map
+  display* switch, *Draw area* (and *Clear drawn area* while there is
+  one); the panel opens below the toolbar however many rows it wraps to.
+- **Pins | Halftone:** *Halftone* draws the projects as the halftone dot
+  density field instead of pins, with *Size* (Projects or Quantity) and
+  *Color* (Plant form, Project type, Selected species, or Single ink)
+  beside it, defaulting by the query: Quantity and Plant form under a plant
+  filter, Selected species with 2–6 species chosen, else Projects and
+  Project type ([map.md](map.md#halftone-mode)). With a plant filter and
+  exactly one species in the Species panel, its native states are tinted
+  under the marks in either mode.
 - **Spatial scope is explicit:** panning and zooming write `center` and
   `zoom` to the URL and change nothing else; only a filter changes the
   results.
@@ -136,11 +145,13 @@ no footer and no page scroll (`app` on `Base.astro`).
   (keys and values sorted, defaults left out): `q`, `species`, `match`,
   `plant.*`, `project.*`, `tag.*`, `geo.state`, `geo.ecoregion`,
   `sortProjects`, `sortSpecies`, `area` (canonical, from `bbox` too),
-  `overlays` (the overlays switched on), `center`, and `zoom`; other
-  parameters (`palette…`, `map`, `detail`) pass through for the milestones
+  `overlays` (the overlays switched on), `map=halftone`, `encode`, and
+  `color` (each only when not its default), `center`, and `zoom`; other
+  parameters (`palette…`, `detail`) pass through for the milestones
   that read them. A filter, a
   chip, a sort, or a suggestion pushes a history entry; search text, the
-  camera, and overlays replace it; Back and Forward restore the query.
+  camera, overlays, and the map display replace it; Back and Forward
+  restore the query.
 - **Without JavaScript** the page lists every project and every used
   species, linking their pages, with a note that the map and filters need
   JavaScript. **Without WebGL** the filters and both panels work as ever,
@@ -340,11 +351,8 @@ on this page.
   point; a plant meets it through a project inside it that also meets the
   query's project filters, and the map draws only those projects (D51;
   `withBbox`, `matches`).
-- **Plant use:** the *Plant use* layer colors the regions of the finest
-  region overlay that is on (states when none is) by how many drawn
-  projects in each list a matching plant, with a legend of the steps and
-  the projects behind them; without plants in the results its legend says
-  so ([map.md](map.md#the-use-choropleth)).
+- **Plant use:** retired with v1.0.0's Halftone mode (D77); the layer
+  list no longer offers it ([map.md](map.md#overlays)).
 - **What gets planted here:** under the map, once a region filter holds a
   value (a region picked on the map, or a value under a project's
   Location or a plant's Used in), the plants listed on every project in

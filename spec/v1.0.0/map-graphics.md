@@ -15,19 +15,12 @@ entirely from the site's CSS tokens and static GeoJSON layers (P4, P9, P10).
 
 ## Design
 
-### Display mode switch
-
-Because both Projects and Species panels are visible simultaneously
-([docs/site.md](../../docs/site.md#atlas)), the map's graphic representation is an
-explicit control on the map toolbar rather than tied to a panel switch:
-
-- **`Pins`** (`map=pins`, default on opening): discrete project points,
-  clustered when zoomed out.
-- **`Halftone`** (`map=halftone`): color-coded halftone dot density grid over
-  the active query results.
-
-Switching modes preserves camera position, active filters, and active boundary
-overlays, and writes `map=halftone` to the URL when non-default.
+The **Pins** | **Halftone** switch, the halftone's tokens, layer, size
+encoding, color coding, rosettes, native-range pairing, and re-binning,
+and the retirement of the v1 `plant-use` choropleth are built
+([docs/map.md](../../docs/map.md#halftone-mode), D76, D77). What remains:
+Pins mode's popover and palette changes, and the halftone legend and cell
+interaction.
 
 ### Pins mode
 
@@ -60,94 +53,6 @@ dots arranged on a regular **hexagonal (60° staggered) screen** over the pure
 white basemap and thin black coastlines—zero blurry heatmaps, zero fuzzy
 gradients, zero muddy alpha overlap.
 
-#### Visual aesthetic and tokens
-
-- **Ground & linework:** pure white land (`--map-land`), light gray water
-  (`--map-water`), crisp 1px black coastlines (`--map-coast`), muted roads and
-  boundaries underneath so the vibrant halftone ink dots carry the visual
-  figure.
-- **Hard-edged dots at full ink:** dots draw as crisp solid circles (100%
-  fill, zero blur) using the site's 8 verified high-contrast accent hues from
-  `tokens/content.css` (`--p-green`, `--p-teal`, `--p-blue`, `--p-purple`,
-  `--p-magenta`, `--p-vermillion`, `--p-ochre`, `--p-olive`), each guaranteed
-  `>= 3:1` against `--map-land` (white) by `tests/styles.test.ts`.
-- **Layer order:** halftone dots sit **above** boundary overlays, coastlines,
-  and roads, and **below** place labels (which carry `--map-halo` white halos
-  so text holds `>= 4.5:1` over any dot) and **below** the drawn-area outline.
-- **Halftone tokens (`site/src/styles/tokens/map.css`):**
-  - `--map-halftone-radius-min` (e.g. `2.5px`): smallest visible data dot so
-    even a 1-project / low-quantity cell stays crisp and legible.
-  - `--map-halftone-radius-max` (e.g. `9px`): largest single-category dot
-    (leaves deliberate white negative space between adjacent hex cells so the
-    screen reads as crisp halftone rather than solid merged blobs).
-  - `--map-halftone-rosette-max` (e.g. `5.5px`): largest sub-dot radius
-    within a multi-ink rosette cell.
-  - `--map-halftone-stroke` (`var(--p-white)`): thin `0.75px` white knockout
-    stroke around rosette sub-dots so neighboring ink dots stay razor-sharp.
-  - `--map-halftone-neutral` (`var(--p-black)`): fallback monochrome halftone
-    ink when color coding is set to *Single ink* or a single uncategorized
-    metric.
-
-#### Hexagonal screen and size scaling
-
-The hexagonal grid, its zoom tiers, both encodings' value scale, color
-assignment, and the rosette layouts are built in `lib/halftone.ts`
-([docs/map.md](../../docs/map.md#halftone-engine), D76). What remains is
-drawing them: the controls and URL parameters below, the tokens, the layer,
-the legend, and cell interaction.
-
-#### Size encoding: Projects vs. Quantity
-
-A compact control beside the Halftone toggle selects what dot area encodes
-(`encode` URL parameter):
-
-| Encoding | URL value | Metric per hex cell (and category) | Scaling |
-|---|---|---|---|
-| **Projects** | `projects` (default when no plant filter is active) | Count of distinct matching projects in the cell | Square-root area scale: `r = r_min + (r_max − r_min) × √(v / v_max)` |
-| **Quantity** | `quantity` (default when plant filters or specific species are active) | Sum of matching plant quantities across projects in the cell | Square-root area scale over `v_max` across active cells (capped gently at the 98th percentile if an extreme outlier exists, noted in the legend) |
-
-Area—never radius—scales linearly with the value so a cell with 4× the
-quantity has 4× the dot area, not 16×.
-
-#### Color coding and multi-ink rosettes
-
-A second compact selector chooses what ink hue encodes (`color` URL
-parameter):
-
-| Color mode | URL value | Hue mapping | Default when |
-|---|---|---|---|
-| **Plant form** | `form` | Each plant's `form` mapped to its `content.css` `--accent` hue (Tree = green, Shrub = teal, Subshrub = olive, Forb = magenta, Graminoid = ochre, Fern = blue, Vine = purple, Bulb = vermillion) | Plant filters are active or exploring multi-species planting |
-| **Project type** | `projectType` | Each project's `projectType` mapped to its `content.css` `--accent` hue | Opening state / project-focused queries |
-| **Selected species** | `species` | Assigns up to 6 distinct accent hues deterministically (in sorted species key order) to each explicitly selected species; any remaining species fold into `--map-halftone-neutral` | 2–6 explicit `species` chips are active |
-| **Single ink** | `mono` | All dots draw in `--map-halftone-neutral` (pure black architectural halftone) | User preference for stark monochrome density |
-
-**Multi-ink rosettes (mixed cells):**
-When a hex cell holds projects or plants spanning multiple color categories
-(for example, Seattle projects planting trees, shrubs, and grasses in the same
-cell):
-
-- **Layout:** one centered dot for a single category, a rosette of one
-  stroked sub-dot per category for 2–6 (built,
-  [docs/map.md](../../docs/map.md#halftone-engine)); the
-  `--map-halftone-*` tokens below set its sizes and stroke.
-- **Why rosettes instead of stacked circles or alpha blending:** every ink hue
-  stays at full contrast (`>= 3:1`), minority categories remain visible
-  alongside dominant ones (so a metro area's grasses aren't buried behind its
-  trees), and overlapping ranges look like a genuine multi-ink print!
-- **Rendering:** the engine's `FeatureCollection` draws in a single native
-  MapLibre `circle` layer—no custom WebGL shaders, no sprite sheet, no new
-  dependencies.
-
-#### Native range pairing
-
-When exactly **one** species is in the active Species results (e.g. Flagship
-Task 1: *Projects containing Acer circinatum*), the map retains the optional
-**Native range** layer underneath the water layer (D48: pale green fill
-`--map-native-range` over its native states, or a note if none recorded). In
-Halftone mode, vibrant halftone dots of *where the species was planted* sit
-directly over its subtle native-range tint, making out-of-range planting
-immediately legible.
-
 #### Halftone legend and cell interaction
 
 - **Legend:** crisp white box with 1px black rule in the bottom corner of the
@@ -169,57 +74,21 @@ immediately legible.
   directly to its Project detail modal), so the user is never trapped in an
   aggregate view.
 
-### Retiring the v1 `plant-use` choropleth
-
-The v1 `plant-use` choropleth overlay ([docs/map.md](../../docs/map.md#the-use-choropleth))
-is retired from `config/overlays.json` in v1.0.0:
-
-- Halftone dot density answers the same geographic distribution question
-  without polygon-area distortion (where large rural counties or states
-  visually overwhelm dense urban planting).
-- `config/overlays.json` stays focused on reference boundary layers (`states`,
-  `ecoregions`, and future `counties`, `zones`, `watersheds`), keeping the
-  Overlays menu clean and P4-extensible.
-
-### Scale and performance
-
-- Re-binning runs on filter changes, encoding/color toggles, and zoom-tier
-  crossings only—never on every animation frame during pan or smooth zoom.
-
 ## Cases
 
-- Opening state (`map=pins`): all fixture projects plot clustered at zooms
-  4–7 with zero overlapping marks; switching to `map=halftone` immediately
-  renders the portfolio as a crisp hexagonal halftone field colored by project
-  type.
-- Filtering to `plant.form=graminoid` and `geo.state=WA`, then switching to
-  `map=halftone` with `encode=quantity`: dots appear only in WA, colored in
-  the Graminoid ochre ink (`--p-ochre`), sized by square root of grass
-  quantity per hex cell, with a legend showing exact min/mid/max quantities.
-- Filtering to 3 species (`species=plant/a&species=plant/b&species=plant/c`)
-  with `map=halftone&color=species`: cells containing all 3 species draw
-  3-dot triangular rosettes in 3 distinct accent hues; cells with only 1
-  species draw a single centered dot in that species' hue.
-- Single species selected (*Garrya elliptica*, native to OR and CA, planted
-  in WA): halftone dots appear in WA outside the pale green native-range
-  states.
 - Clicking a halftone cell with 3 projects opens the cell popover listing all
   3 projects; clicking one opens its Project detail modal.
 - 500 generated fixture projects across WA/OR/CA: Pins mode clusters with zero
   overlaps at zooms 4–7; Halftone mode bins in < 50 ms with zero overlapping
-  rosette sub-dots.
+  rosette sub-dots (the binning half is built, D76).
 
 ## Done when
 
-- `tests/map.test.ts` verifies every color in the Pins and Halftone styles
-  comes from CSS tokens (sentinel token test, D44), every halftone ink holds
-  `>= 3:1` contrast against `--map-land`, and 500 generated projects cluster
-  cleanly in Pins mode.
+- `tests/map.test.ts` verifies 500 generated projects cluster cleanly in
+  Pins mode (token provenance and halftone ink contrast are built, D77).
 - Playwright visual snapshot & `npm run a11y` check both Pins mode and
   Halftone mode (including legend and cell popover) at `1280×800` and
   `360×740`.
-- `plant-use` choropleth is removed from `config/overlays.json` and the
-  retired overlay tests are updated.
 
 ## Open questions
 

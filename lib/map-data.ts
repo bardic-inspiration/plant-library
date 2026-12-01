@@ -1,6 +1,7 @@
 /** What the map draws, from the index records. Client-safe. */
 import { inBox, locatedIn, matches, type Bounds } from './filter';
 import type { AtlasResult } from './atlas-query';
+import type { HalftoneProject } from './halftone';
 import type { IndexRecord } from './types';
 
 export interface ProjectFeature {
@@ -131,6 +132,27 @@ export function atlasMapResults(result: Pick<AtlasResult, 'projects' | 'plantFil
     projects.set(row.record.key, result.plantFilterActive ? { quantity: row.matchedQuantity } : {});
   }
   return { projects, plantProjects: new Map(), palettes: new Set() };
+}
+
+/**
+ * The Atlas query's projects as the halftone engine reads them
+ * (`binHalftone` in lib/halftone.ts): each located project in the Projects
+ * panel with its type and its matching plants, those of its plants in the
+ * Species panel (every plant it lists when no plant filter is active), each
+ * with the quantity it lists and the plant's form.
+ */
+export function atlasHalftoneProjects(result: Pick<AtlasResult, 'projects' | 'species'>): HalftoneProject[] {
+  const form = new Map(result.species.map((s) => [s.record.key, s.record.card.form as string | undefined]));
+  const out: HalftoneProject[] = [];
+  for (const { record: r } of result.projects) {
+    const loc = r.card.location as [number, number] | undefined;
+    if (!loc) continue;
+    const q = quantities(r);
+    const keys = Object.keys(q).length ? Object.keys(q) : (r.facets['project.usesPlant'] ?? []);
+    const plants = keys.filter((k) => form.has(k)).map((k) => ({ key: k, quantity: q[k] ?? 0, form: form.get(k) }));
+    out.push({ key: r.key, lon: loc[0], lat: loc[1], projectType: r.card.projectType ? String(r.card.projectType) : undefined, plants });
+  }
+  return out;
 }
 
 /** The projects to highlight on the map, as points (unclustered, so a highlighted project shows inside a cluster too). */

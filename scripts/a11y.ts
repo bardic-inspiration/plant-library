@@ -6,14 +6,14 @@
  * on) it first scrolls the map into view and waits for it, fails if no
  * project mark was drawn, and on the map view opens the results sheet on
  * narrow screens, so axe checks the map's controls and the results panel as
- * a reader sees them. With plants in the results it switches on the use
- * choropleth, so its legend is checked too.
+ * a reader sees them.
  *
  * The Atlas (`/`) is checked as each of its states shows: on narrow screens
  * every screen (Map, Filters, and List with Projects and with Species), and
  * on wide screens with the map's Overlays menu open too. With a drawn area
  * (the sample with a state, the ecoregion overlay, and an area) it is also
- * checked while drawing, with the drawing banner shown.
+ * checked while drawing, with the drawing banner shown. A sample in Halftone
+ * mode checks the mode switch and the halftone's Size and Color controls.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ if (!existsSync(dist)) {
   console.error('site/dist is missing. Run `npm run build` first.');
   process.exit(1);
 }
-/** The page's (first) map drew its project or palette marks; on a narrow screen, the map view's results sheet is opened. Returns the failures. */
+/** The page's (first) map drew its project, palette, or halftone marks; on a narrow screen, the map view's results sheet is opened. Returns the failures. */
 async function checkMap(page: import('@playwright/test').Page, width: number, path: string): Promise<number> {
   // A map loads when it is first in view.
   await page.locator('.map-view').first().scrollIntoViewIfNeeded();
@@ -52,11 +52,6 @@ async function checkMap(page: import('@playwright/test').Page, width: number, pa
     return 1;
   }
   console.log(`${width}px /${path}: map drew ${rendered} marks`);
-  const use = page.getByRole('checkbox', { name: 'Plant use' });
-  if (path.includes('plant.') && (await use.count())) {
-    await use.check();
-    await page.locator('.map-legend-title', { hasText: 'Plant use (' }).waitFor({ timeout: 5000 });
-  }
   const toggle = page.locator('.sheet-toggle');
   if (await toggle.isVisible()) await toggle.click();
   return 0;
