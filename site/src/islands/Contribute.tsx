@@ -39,6 +39,7 @@ import { entryUrl, url } from '../../../lib/site';
 import type { LibraryIndex, PlantListItem } from '../../../lib/types';
 import { vocabList } from '../lib/vocab';
 import { exportBundle, storeFor, type Sent, type SubmissionResult, type SubmissionStore, type ResultStatus } from '../lib/store';
+import { migrateLegacyKeys, STORAGE_PREFIX } from '../../../lib/legacy-storage';
 import './contribute.css';
 
 export interface TypeModel {
@@ -68,8 +69,15 @@ interface Route {
   list?: string;
 }
 
-const SUBMITTER_KEY = 'plant-library:submitter';
-const DRAFT_PREFIX = 'plant-library:draft:';
+const SUBMITTER_KEY = `${STORAGE_PREFIX}submitter`;
+const DRAFT_PREFIX = `${STORAGE_PREFIX}draft:`;
+
+// Drafts and the submitter saved before the rename move to their new keys (D85).
+try {
+  migrateLegacyKeys(localStorage);
+} catch {
+  // No storage here (blocked site data): nothing to carry over.
+}
 
 function readRoute(): Route {
   const q = new URLSearchParams(location.search);
@@ -106,9 +114,9 @@ function writeJson(key: string, value: unknown): boolean {
 function useIndex(): { index?: LibraryIndex; error?: string } {
   const [state, setState] = useState<{ index?: LibraryIndex; error?: string }>({});
   useEffect(() => {
-    fetch(url('library.json'), { cache: 'no-cache' })
+    fetch(url('atlas.json'), { cache: 'no-cache' })
       .then((r) => {
-        if (!r.ok) throw new Error(`The library index didn't load (${r.status}).`);
+        if (!r.ok) throw new Error(`The Atlas index didn't load (${r.status}).`);
         return r.json() as Promise<LibraryIndex>;
       })
       .then((index) => setState({ index }))

@@ -65,7 +65,7 @@ export function derivePlant(d: PlantData, vocab: Vocab = defaultVocab): PlantDer
  * `ecoregion` (EPA Level III code). Every value is absent for a point outside
  * the three states. The state is the county's, so the two always agree. Pass
  * `loadGeo()` from lib/geo-load.ts. `hardinessZone` waits on the zone data's terms
- * (spec/v1/map.md#open-questions).
+ * (spec/v1/data-model.md#open-questions).
  */
 export function deriveGeo(location: LatLon, layers: GeoLayers): GeoDerived {
   const { lat, lon } = location;

@@ -28,7 +28,7 @@ function fakeFetch(failing = new Set<string>()) {
   const fn = vi.fn(async (input: string) => {
     const u = String(input);
     calls.push(u);
-    if (u.endsWith('library.json')) return response(index);
+    if (u.endsWith('atlas.json')) return response(index);
     if (u.endsWith('map/style.json')) return response({ metadata: {} });
     const m = /data\/(\w+\/[\w-]+)(\.view)?\.json$/.exec(u);
     if (m && !failing.has(m[1]) && entries.has(m[1])) return response(m[2] ? detailView(m[1], data) : entries.get(m[1]));

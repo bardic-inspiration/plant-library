@@ -1,8 +1,8 @@
 {
   "$schema": "../schemas/site.schema.json",
-  "title": "Plant Library",
-  "description": "Plant information for landscape architects in Washington, Oregon, and California.",
-  "base": "/plant-library/",
+  "title": "Plant Atlas",
+  "description": "A map-first atlas of what was planted where, for landscape architects in Washington, Oregon, and California.",
+  "base": "/plant-atlas/",
   "fixturesOnly": true,
   "store": "browser",
   "submissions": {

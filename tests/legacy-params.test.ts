@@ -1,4 +1,4 @@
-// v1 query parameters on the Atlas (spec/v1.0.0/migration.md, Query parameter compatibility): every legacy parameter maps.
+// v1 query parameters on the Atlas (docs/site.md, v1 links; D84): every legacy parameter maps.
 import { describe, expect, it } from 'vitest';
 import { LEGACY_DROPPED_PARAMS, LEGACY_FILTER_PARAMS, legacyAtlasParams } from '../lib/filter';
 import { parseAtlasQuery, serializeAtlasQuery } from '../lib/atlas-query';

@@ -302,7 +302,7 @@ function RegionsCompared({ sides, file, index }: { sides: [RegionRef, RegionRef]
 }
 
 export default function Compare() {
-  const { data: index, error: indexError } = useJson<LibraryIndex>('library.json', 'library index');
+  const { data: index, error: indexError } = useJson<LibraryIndex>('atlas.json', 'Atlas index');
   const { data: file, error: fileError } = useJson<AnalysisFile>(ANALYSIS_FILE, 'analysis');
   const [c, setC] = useState<Comparison>(() => readComparison(location.search));
   useEffect(() => {

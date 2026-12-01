@@ -6,7 +6,7 @@ import { BASE } from '../lib/site';
 import type { IndexRecord } from '../lib/types';
 import { FIXTURES } from './helpers';
 
-/** The map view's reading of the results (spec/v1/map.md, #30): what is drawn, how big, and what is in view. */
+/** The map view's reading of the results (#30): what is drawn, how big, and what is in view. */
 
 const index = buildData({ dataRoot: FIXTURES }).index;
 const records = index.records;

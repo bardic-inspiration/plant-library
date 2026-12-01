@@ -175,7 +175,7 @@ run with it, work on a copy, so the fixtures stay put:
 
 ```
 rm -rf /tmp/fixture-run && mkdir -p /tmp/fixture-run && cp -r tests/fixtures/inbox /tmp/fixture-run/inbox
-export PLANT_LIBRARY_DATA=tests/fixtures/library PLANT_LIBRARY_INBOX=/tmp/fixture-run
+export PLANT_ATLAS_DATA=tests/fixtures/library PLANT_ATLAS_INBOX=/tmp/fixture-run
 ```
 
 Then run steps 1–5 and 7 as above, with two differences: an expected

@@ -1,4 +1,4 @@
-/* The filter tree (lib/filter-tree.ts), its chips, and link buttons: shared by the Library and the Atlas. */
+/* The filter tree (lib/filter-tree.ts), its chips, and link buttons, in the Atlas. */
 @layer components {
   .tree,
   .tree-children,

@@ -1,6 +1,6 @@
 /**
  * npm run build:index — validate, derive, resolve refs, and write the
- * site's data: site/public/library.json (the lean index), the full entries
+ * site's data: site/public/atlas.json (the lean index), the full entries
  * under site/public/data/ (each with a plant list also as a CSV schedule,
  * and each plant and project also as the detail view its modal loads),
  * site/public/analysis.json (what the map page's per-region view reads), and the plant images under site/public/assets/.
@@ -26,7 +26,7 @@ if (report.errors.length) {
 
 const pub = join(config.root, 'site', 'public');
 mkdirSync(pub, { recursive: true });
-writeFileSync(join(pub, 'library.json'), JSON.stringify(data.index) + '\n');
+writeFileSync(join(pub, 'atlas.json'), JSON.stringify(data.index) + '\n');
 const plants = new Map(data.entries.filter((b) => b.entry.type === 'plant').map((b) => [b.key, b.entry.data as unknown as PlantData] as const));
 writeFileSync(join(pub, ANALYSIS_FILE), JSON.stringify(analysisFile(data.projects, plants, config.overlays)) + '\n');
 

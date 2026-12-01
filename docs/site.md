@@ -28,7 +28,7 @@ The top bar lists **Atlas** (`/`), **Contribute**, and **About**; the wordmark l
 
 ### Index
 
-`site/public/library.json` holds the facet list (every facet of every type
+`site/public/atlas.json` holds the facet list (every facet of every type
 that has values, plus one per tag key, values in vocabulary order) and one
 lean record per entry: key, name and styled name parts, summary, URL,
 thumbnail (the pinned image), facet values, tags, refs, back-refs, sort
@@ -723,7 +723,7 @@ staff observation, two citations of one trait), 7 fictional projects
 ([sources.md](sources.md#fixture-projects)), and 3 fictional palettes
 ([sources.md](sources.md#fixture-palettes)). The tests use it.
 `npm run build:fixtures` and `npm run dev:fixtures` build the site from it
-(`PLANT_LIBRARY_DATA`), and every page then carries a banner saying its
+(`PLANT_ATLAS_DATA`, or `PLANT_LIBRARY_DATA` from before the rename), and every page then carries a banner saying its
 values haven't been checked against the sources they cite.
 
 A build of the library's own content shows a banner too when any plant is

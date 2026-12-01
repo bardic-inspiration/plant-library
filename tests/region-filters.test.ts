@@ -20,7 +20,7 @@ import { loadOverlays } from '../lib/overlays-load';
 import { BASE } from '../lib/site';
 import { FIXTURES } from './helpers';
 
-/** Region filters from the map (spec/v1/map.md#region-filters, #31): picking and the box give the same URL state the tree does. */
+/** Region filters from the map (#31): picking and the box give the same URL state the tree does. */
 
 const index = buildData({ dataRoot: FIXTURES }).index;
 const records = index.records;

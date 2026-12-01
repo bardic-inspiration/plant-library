@@ -59,7 +59,7 @@ export interface OverlayMeta {
 }
 
 /** Style metadata key holding the overlays, bottom to top. */
-export const OVERLAYS_KEY = 'plant-library:overlays';
+export const OVERLAYS_KEY = 'plant-atlas:overlays';
 /** Feature property holding a palette overlay's color index; neighbors never share one. */
 export const PALETTE_PROP = 'pi';
 

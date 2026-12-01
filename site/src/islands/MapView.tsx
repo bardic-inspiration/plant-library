@@ -252,7 +252,7 @@ export default function MapView({ label = 'Map of projects', overlays: initial =
           import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
           import('pmtiles'),
           fetch(url('map/style.json')).then((r) => r.json()),
-          given ?? fetch(url('library.json')).then((r) => r.json() as Promise<LibraryIndex>),
+          given ?? fetch(url('atlas.json')).then((r) => r.json() as Promise<LibraryIndex>),
           import('maplibre-gl/dist/maplibre-gl.css?url').then(({ default: href }) => addStylesheet(href)),
         ]);
         if (cancelled) return;

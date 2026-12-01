@@ -1,8 +1,8 @@
 {
-  "name": "plant-library",
-  "version": "0.1.0",
+  "name": "plant-atlas",
+  "version": "1.0.0",
   "private": true,
-  "description": "A library of plant information for West Coast landscape architects, built as a static site from JSON files.",
+  "description": "A map-first atlas of plants and the projects that use them, for West Coast landscape architects, built as a static site from JSON files.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -26,8 +26,8 @@
     "snapshots": "tsx scripts/snapshots.ts",
     "lint:css": "stylelint \"site/src/**/*.{css,astro}\"",
     "attribution": "tsx scripts/attribution.ts",
-    "dev:fixtures": "PLANT_LIBRARY_DATA=tests/fixtures/library npm run dev",
-    "build:fixtures": "PLANT_LIBRARY_DATA=tests/fixtures/library npm run build",
+    "dev:fixtures": "PLANT_ATLAS_DATA=tests/fixtures/library npm run dev",
+    "build:fixtures": "PLANT_ATLAS_DATA=tests/fixtures/library npm run build",
     "geo": "tsx scripts/geo.ts",
     "basemap": "tsx scripts/basemap.ts",
     "inbox": "tsx scripts/inbox/index.ts"
