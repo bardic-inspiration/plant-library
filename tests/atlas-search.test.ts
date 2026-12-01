@@ -155,7 +155,7 @@ describe('Atlas active filter chips', () => {
     expect(chips[1].label).toContain('Acer circinatum');
     expect(chips[2].label).toBe('State: Washington');
     expect(chips[3].label).toBe('Area: drawn polygon');
-    expect(chips[4].label).toBe(`Palette: ${firstPalette.name} (≥ 75%)`);
+    expect(chips[4].label).toBe(`Palette: ${firstPalette.name} ≥ 75%`);
     expect(chips[5].label).toBe('Sun: Shade');
     expect(chips[6].label).toBe('Project type: Streetscape');
 

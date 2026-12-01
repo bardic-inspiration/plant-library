@@ -61,7 +61,8 @@ map on the next build.
 | `project-clusters`, `project-cluster-count` | Clusters: black discs with a white count, larger from ten projects |
 | `native-range-fill`, `native-range-line` | A single plant's native states in the map view, a pale fill with a strong outline (`--map-native-range*`), under the water |
 | `project-points` | Projects, colored by type; constructed is filled, proposed is a ring; a mark with a `size` (0–1) grows from `--map-mark-radius` to `--map-mark-radius-max` |
-| `palette-points`, `palette-centers` | Palettes with a site location: a dark disc (`--map-palette`) with a light center (`--map-palette-center`), unclustered, over the projects (D55) |
+| `palette-points`, `palette-centers` | Palettes with a site location: a dark disc (`--map-palette`) with a light center (`--map-palette-center`), unclustered, over the projects (D55); left out of the Atlas's map, where palettes are comparison references, not points (D83) |
+| `project-selection` | The Atlas's reference project (`palette=project/<id>`): a `--map-selection` ring at `--map-highlight-radius`, over the projects, under the hover ring |
 | `bbox-fill`, `bbox-line` | The drawn area (or the map view's box): a `--map-selection` tint at `--map-selection-opacity` and a dashed `--map-line-mark` outline, over the basemap and overlays, under the projects |
 | `area-draft-line`, `area-draft-corners` | An area being drawn: the dashed path through its corners to the pointer, and the corners, the first ringed more heavily and grown when the pointer snaps to it; over every mark |
 

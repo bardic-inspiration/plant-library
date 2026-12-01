@@ -125,9 +125,10 @@ no footer and no page scroll (`app` on `Base.astro`).
   was chosen. A reference project is returned apart as the anchor, with
   its own match, whatever the other filters, and never among the
   matches. The palette ANDs with every other filter, and the facet counts
-  follow it. The Reference palette control, the rows' figures, the
-  Project modal's comparison, and the map's anchor ring are A5's
-  remaining part (`spec/v1.0.0/palettes.md`).
+  follow it. Palettes themselves are never Atlas results: the panels show
+  only Projects and Species, and the Atlas map has no palette layer. The
+  control, the rows' figures, the modal's comparison, and the map's
+  anchor are under [Reference palette control](#reference-palette-control).
 - **Search and filters** (`lib/atlas-search.ts`, D72): one combobox above
   the tree suggests, grouped, **Combined filters**, **Species**,
   **Projects**, **Regions**, **Traits & Types**, and **Standard palettes**.
@@ -137,7 +138,7 @@ no footer and no page scroll (`app` on `Base.astro`).
   checks Form: Grass or grasslike and State: Washington (`combinedSuggestion`,
   D73). Enter without a suggestion searches all text (`q`), narrowing
   species, projects, or both by what it matches, shown as a `Search:`
-  chip. The tree has Spatial (State, Ecoregion, and Drawn area), Reference palette (a slot for A5), Species, Projects, and Tags,
+  chip. The tree has Spatial (State, Ecoregion, and Drawn area), Reference palette ([its control](#reference-palette-control)), Species, Projects, and Tags,
   each value with the count checking it would give: projects for spatial
   and project facets, used species for plant facets.
 - **Rows** carry facts only. A project row: its name (opening the
@@ -159,8 +160,9 @@ no footer and no page scroll (`app` on `Base.astro`).
   Hovering or focusing a project row rings its project; a species row rings
   every passing project that lists it (`projectsListing`); a pointer on a
   project mark highlights its row. A project mark opens a concise popover
-  (name, type and place, size, matched quantity under a plant filter, and
-  *Open details*, which opens the project in the detail modal). The layer list and legends float
+  (name, type and place, size, matched quantity under a plant filter, its
+  palette match under a reference palette, and *Open details*, which opens
+  the project in the detail modal). The layer list and legends float
   over the map behind an *Overlays* button, on a toolbar with the *Map
   display* switch, *Draw area* (and *Clear drawn area* while there is
   one); the panel opens below the toolbar however many rows it wraps to.
@@ -342,8 +344,15 @@ filters, and panel scroll as they were.
   client, type, status, place, and county set their `project.*` filter);
   the location map; the plant schedule, each plant opening in place; the
   list summary; the compatibility panel; field notes. *Use plant list as
-  reference palette* writes `palette=project/<id>`; the Reference palette
-  filter that reads it is A5 (`spec/v1.0.0/palettes.md`).
+  reference palette* writes `palette=project/<id>`, which the
+  [Reference palette control](#reference-palette-control) reads. While a
+  reference palette is active, the palette comparison sits directly above
+  the schedule: *Compared with {palette}*, the project's match (the
+  percentage, the fraction, and a hairline bar), names not in the library
+  that don't count, and *Missing from project (n)*, a closed disclosure
+  listing the palette's species the project lacks, each opening in place;
+  and each schedule row whose plant is in the palette carries an `In
+  palette` badge (`site/src/components/ui/PaletteComparison.tsx`).
 - **Checks:** `tests/detail-modal-dom.test.ts` and
   `tests/detail-view.test.ts`; `npm run e2e` opens modals from both panels,
   the Pins popover, and a halftone cell, steps into a schedule species and
@@ -352,6 +361,67 @@ filters, and panel scroll as they were.
   standalone page; and applies each kind of Atlas action. `npm run a11y`
   checks an open Plant modal (over `geo.state=WA`, as a shared URL gives
   it) and an open Project modal at 1280×800 and 360×740.
+
+#### Reference palette control
+
+The Filters rail's Reference palette section
+(`site/src/components/ui/AtlasPalettePicker.tsx`, D83) sets the
+[reference palette](#atlas) as a sentence:
+
+- **Reference palette:** a dropdown of *None*; **Saved standards**, every
+  palette in the library with its count of library species ("Rain garden
+  cell (4)"); **Ad hoc**, *Selected species (n)*, offered once a species is
+  selected; and **A project's plant list**, every project. A pick keeps the
+  mode, threshold, and cultivars already set, else starts at *Contains*,
+  75%, cultivars off.
+- **Match:** the mode (*Contains at least*, *From palette, by species, at
+  least*, *From palette, by quantity, at least*) and a threshold, a number
+  from 1 to 100 (rounded and clamped; committed on Enter or leaving the
+  field), with **25% 50% 75% 100%** preset buttons (the active one
+  pressed). Then *Include cultivars & varieties*, and a line saying what the
+  palette resolved to ("7 species in the library; 1 name not in the
+  library left out", or that no project can match).
+- **Or import a CSV schedule as the palette:** a file with a "Botanical
+  name" column, as *Schedule as CSV* writes it, read with `linesFromCsv`
+  (`paletteFromCsv` in `lib/palette-match.ts`). Its library species replace
+  the selected species and become the palette (`palette=custom`); a status
+  says how many species it held and how many names the library lacks. A
+  file with none of the library's species, or no "Botanical name" column,
+  changes nothing and says why.
+- **Chip:** `Palette: Rain garden cell ≥ 75%` in *Contains*, `Palette: ≥
+  75% from Rain garden cell` in *From palette* (with "(by quantity)" in
+  `from-qty`), and ", with cultivars" when they are included; a project's
+  palette is named by the project, the selected species as *Selected
+  species*. Removing it clears all four parameters.
+- **Project rows:** each matching row adds its match, **86%** (12/14
+  palette species), (11/12 project species) in *From palette*, or (950/1,000
+  plants) by quantity, over a hairline bar as long as the percentage
+  (decorative; the text carries the figure). Percentages are whole, never
+  shown as 100% or 0% unless exactly that (`formatPercent`). The sort reads
+  *Palette match* in place of *Name A–Z*; choosing it keeps the default
+  sort in the URL.
+- **Reference project:** with `palette=project/<id>`, that project is
+  pinned above the list, shaded, tagged `Reference`, with its own match,
+  whatever the other filters; the header adds *Reference + N matching
+  projects* and the count stays N.
+- **Species rows:** each palette species carries an `In palette` badge.
+- **Map:** only the matches are drawn, in Pins and Halftone alike; a pin's
+  popover adds *Palette match: 86% · 12/14 palette species*. The reference
+  project is drawn too, with a ring in the selection color
+  (`--map-selection`, the `project-selection` layer) and *Reference
+  palette* in its popover; it never enters the halftone field.
+
+`tests/palette-ui.test.ts` and `tests/palette-ui-dom.test.ts` check the
+figures, chip, URL writing, CSV import, map lines, control, rows, and
+modal comparison. `npm run e2e` picks a saved standard in the rail, the
+50% preset, and cultivars; uses a project's list from its modal, then
+25%; and checks the URL, chip, counts, drawn projects (the anchor
+included), row figures in palette order, the pinned `Reference` row and
+header, a Project modal's comparison and *Missing from project* list,
+the schedule's `In palette` badges, and a pin's match in its popover.
+`npm run a11y` checks a saved standard with cultivars, a project's list
+as the palette, and a Project modal compared with it, at 1280×800 and
+360×740.
 
 ### Library (v1)
 

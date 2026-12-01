@@ -10,7 +10,7 @@ import { loadGeo, statesBbox } from '../lib/geo-load';
 import { glyphRanges, loadGlyphFont } from '../lib/glyph-fonts';
 import { decodeRange, GLYPH_BUFFER } from '../lib/glyphs';
 import { projectFeatures } from '../lib/map-data';
-import { BOX_LAYERS, BOX_SOURCE, CLUSTER, DRAFT_SOURCE, HALFTONE_KEY, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE, type HalftoneMeta } from '../lib/map-style';
+import { BOX_LAYERS, BOX_SOURCE, CLUSTER, DRAFT_SOURCE, HALFTONE_KEY, HALFTONE_LAYERS, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE, SELECTION_SOURCE, type HalftoneMeta } from '../lib/map-style';
 import { formTokens, loadTokens, mapFonts, mapStyleFor, mapTokens, projectTypeTokens } from '../lib/map-style-load';
 import { binHalftone } from '../lib/halftone';
 import { FIXTURES, ROOT } from './helpers';
@@ -75,7 +75,7 @@ describe('the map style', () => {
   it('includes the basemap only when the extract is published', () => {
     expect(Object.keys(mapStyleFor(ROOT, opts).sources)).toContain('basemap');
     const bare = mapStyleFor(ROOT, { ...opts, publicDir: '/nonexistent' });
-    const own = [BOX_SOURCE, DRAFT_SOURCE, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE];
+    const own = [BOX_SOURCE, DRAFT_SOURCE, HALFTONE_SOURCE, HIGHLIGHT_SOURCE, NATIVE_SOURCE, PALETTE_SOURCE, PROJECT_SOURCE, SELECTION_SOURCE];
     expect(Object.keys(bare.sources).sort()).toEqual(own.sort());
     expect(bare.layers.every((l) => !('source' in l) || own.includes(l.source))).toBe(true);
   });

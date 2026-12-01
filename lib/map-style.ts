@@ -71,6 +71,10 @@ export const NATIVE_LAYERS = ['native-range-fill', 'native-range-line'] as const
 export const HIGHLIGHT_SOURCE = 'highlight';
 export const HIGHLIGHT_LAYERS = ['project-highlight'] as const;
 
+/** The reference project of an ad hoc palette (`palette=project/<id>`): a ring in the selection color, its geographic anchor. */
+export const SELECTION_SOURCE = 'selection';
+export const SELECTION_LAYERS = ['project-selection'] as const;
+
 /** The drawn area (the Atlas's `area`, the map view's box), over the basemap and overlays, under the projects. */
 export const BOX_SOURCE = 'bbox';
 export const BOX_LAYERS = ['bbox-fill', 'bbox-line'] as const;
@@ -223,6 +227,20 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
       },
     },
   ];
+  const selection: LayerSpecification[] = [
+    {
+      id: SELECTION_LAYERS[0],
+      type: 'circle',
+      source: SELECTION_SOURCE,
+      paint: {
+        'circle-color': t.color('--map-mark-empty'),
+        'circle-opacity': 0,
+        'circle-radius': t.num('--map-highlight-radius'),
+        'circle-stroke-color': t.color('--map-selection'),
+        'circle-stroke-width': t.num('--map-line-highlight'),
+      },
+    },
+  ];
   // Halftone dots: each feature names its ink token, and the style maps every ink to its color, so colors stay in the style (P9).
   const forms = o.forms ?? [];
   const halftoneMeta: HalftoneMeta = {
@@ -263,9 +281,10 @@ export function buildMapStyle(t: MapTokens, o: MapStyleOptions): StyleSpecificat
       [HALFTONE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [PROJECT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: o.cluster.radius, clusterMaxZoom: o.cluster.maxZoom },
       [PALETTE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      [SELECTION_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [HIGHLIGHT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       [DRAFT_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
-    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...ground, ...halftone, ...labels, ...box, ...projects, ...palettes, ...highlight, ...draft],
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': t.color('--map-land') } }, ...(earth ? [earth] : []), ...native, ...ground, ...halftone, ...labels, ...box, ...projects, ...palettes, ...selection, ...highlight, ...draft],
   };
 }

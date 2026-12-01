@@ -243,6 +243,106 @@
     font-weight: var(--weight-strong);
   }
 
+  .atlas-palette {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    font-size: var(--size-small);
+  }
+
+  .atlas-palette p {
+    margin: var(--none);
+  }
+
+  .atlas-palette-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs);
+  }
+
+  .atlas-palette-row > label,
+  .atlas-palette-csv > label {
+    font-weight: var(--weight-strong);
+  }
+
+  .atlas-palette select,
+  .atlas-palette-min input {
+    min-inline-size: var(--none);
+    min-block-size: var(--hit-size);
+    padding-inline: var(--space-xs);
+    border: var(--border);
+    background: var(--bg);
+    font: inherit;
+  }
+
+  .atlas-palette-match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+
+  .atlas-palette-match select {
+    flex: 1 1 var(--none);
+  }
+
+  .atlas-palette-min {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xxs);
+    font-family: var(--font-data);
+  }
+
+  .atlas-palette-min input {
+    inline-size: var(--atlas-palette-min-width);
+  }
+
+  .atlas-palette-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+
+  .atlas-palette-preset {
+    min-block-size: var(--hit-size);
+    min-inline-size: var(--hit-size);
+    padding-inline: var(--space-xs);
+    border: var(--border);
+    background: var(--bg);
+    font-family: var(--font-data);
+    font-size: var(--size-small);
+    cursor: pointer;
+  }
+
+  .atlas-palette-preset[aria-pressed='true'] {
+    background: var(--bg-selected);
+    font-weight: var(--weight-strong);
+  }
+
+  .atlas-palette-cultivars {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-block-size: var(--hit-size);
+  }
+
+  .atlas-palette-csv {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs);
+    padding-block-start: var(--space-xs);
+    border-block-start: var(--border-faint);
+  }
+
+  .atlas-palette-csv input {
+    max-inline-size: var(--full);
+    font: inherit;
+  }
+
+  .atlas-palette-note {
+    font-weight: var(--weight-strong);
+  }
+
   .tree-slot {
     padding-block-end: var(--space-xs);
     padding-inline-start: var(--space-sm);

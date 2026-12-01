@@ -13,6 +13,7 @@ import {
   type AtlasQuery,
 } from './atlas-query';
 import type { IndexFacet, IndexRecord, LibraryIndex } from './types';
+import { paletteChipLabel, paletteRefName, paletteSettings } from './palette-match';
 
 export type AutocompleteKind = 'combined' | 'species' | 'project' | 'region' | 'trait' | 'palette';
 
@@ -469,11 +470,9 @@ export function atlasActiveChips(index: LibraryIndex, query: AtlasQuery): AtlasC
     chips.push({ kind: 'area', id: 'chip:area', label: 'Area: drawn polygon' });
   }
 
-  if (query.extra.palette) {
-    const rec = byKey.get(query.extra.palette);
-    const name = rec?.name ?? query.extra.palette;
-    const min = query.extra.paletteMin ? ` (≥ ${query.extra.paletteMin}%)` : '';
-    chips.push({ kind: 'palette', id: 'chip:palette', label: `Palette: ${name}${min}` });
+  const palette = paletteSettings(query.extra);
+  if (palette) {
+    chips.push({ kind: 'palette', id: 'chip:palette', label: paletteChipLabel(paletteRefName(palette.ref, byKey), palette) });
   }
 
   pushFacetChips(otherKeys);

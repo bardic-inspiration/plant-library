@@ -38,6 +38,8 @@
     --atlas-results-width: 24rem;
     --atlas-type-dot: 0.625rem;
     --atlas-sort-max: 11rem;
+    /* The Reference palette threshold input: three digits and its spinner. */
+    --atlas-palette-min-width: 4.5rem;
     --z-dropdown: 20;
     /* The Atlas's detail modal (docs/site.md, Detail modals): its sheet from 64rem, the gap it keeps from the window's edges, and its dimmed backdrop. */
     --modal-max-width: 54rem;
