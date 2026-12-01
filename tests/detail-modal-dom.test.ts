@@ -141,10 +141,11 @@ describe('the detail modal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     d.querySelector<HTMLButtonElement>('.detail-close')!.click();
     expect(onClose).toHaveBeenCalledTimes(3);
-    // The dialog never closes itself; the Atlas unmounts it.
+    // The dialog's own cancel (Escape with focus outside its content) asks to close too, but the dialog never closes itself; the Atlas unmounts it.
     const cancel = new Event('cancel', { cancelable: true });
     d.dispatchEvent(cancel);
     expect(cancel.defaultPrevented).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(4);
     expect(d.open).toBe(true);
   });
 

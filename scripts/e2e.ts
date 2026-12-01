@@ -117,6 +117,9 @@ async function walk(page: Page, base: string, task: Task, mobile: boolean) {
   await act(() => page.getByRole('option', { name: task.option }).first().click());
 
   const want = expected(task.query);
+  // The Atlas writes the URL after it renders the pick; wait for it rather than read it mid-update.
+  const wanted = task.query.split('&').sort().join('&');
+  await page.waitForURL((u) => filterParams(u.href) === wanted, { timeout: 5000 }).catch(() => {});
   check(interactions <= MAX_INTERACTIONS, `${task.name}: ${interactions} interactions (at most ${MAX_INTERACTIONS})`);
   check(filterParams(page.url()) === task.query.split('&').sort().join('&'), `${task.name}: URL holds ${task.query} (${filterParams(page.url())})`);
   if (mobile) {
@@ -243,8 +246,8 @@ async function pickEcoregion(page: Page, base: string, mobile: boolean) {
   await matchesQuery(page, 'pick an ecoregion', mobile);
 }
 
-/** A view that frames the corridor clear of the toolbar and the drawing banner: a phone's map is shorter. */
-const view = (mobile: boolean): { center: LonLat; zoom: number } => (mobile ? { center: [-122.9, 44.8], zoom: 5 } : { center: [-122.9, 45.5], zoom: 5.5 });
+/** A view that frames the corridor clear of the toolbar and the drawing banner: on a phone, between the wrapped toolbar and the banner, which takes the map's lower third. */
+const view = (mobile: boolean): { center: LonLat; zoom: number } => (mobile ? { center: [-122.9, 44.3], zoom: 4.5 } : { center: [-122.9, 45.5], zoom: 5.5 });
 
 const CORRIDOR = {
   // A diagonal quadrilateral along the I-5 corridor, Olympia to Eugene.
@@ -418,6 +421,7 @@ async function detailModals(page: Page, base: string, mobile: boolean) {
   await back.click();
   await page.waitForURL((u) => u.searchParams.get('detail') === projectKey, { timeout: 5000 }).catch(() => {});
   check(params(page).get('detail') === projectKey, 'modal: Back returns to the Project modal');
+  await back.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   await page.keyboard.press('Escape');
   await page.waitForURL((u) => !u.searchParams.has('detail'), { timeout: 5000 }).catch(() => {});
   check((await page.locator('dialog.detail-modal').count()) === 0, 'modal: Escape closes it');

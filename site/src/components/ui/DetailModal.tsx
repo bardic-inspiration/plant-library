@@ -138,8 +138,12 @@ export function DetailModal<T = Entry>({ detailKey, record, loader, onClose, bac
     if (typeof d.showModal === 'function') {
       if (!d.open) d.showModal();
     } else d.setAttribute('open', '');
-    // Escape closes through the Atlas, so the dialog never closes on its own.
-    const cancel = (e: Event) => e.preventDefault();
+    // Escape closes through the Atlas, so the dialog never closes on its own. The dialog's own
+    // `cancel` (Escape while focus is outside its content, as after a clicked control unmounts) closes it too.
+    const cancel = (e: Event) => {
+      e.preventDefault();
+      close.current();
+    };
     d.addEventListener('cancel', cancel);
     return () => {
       d.removeEventListener('cancel', cancel);

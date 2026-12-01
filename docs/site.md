@@ -247,7 +247,9 @@ filters, and panel scroll as they were.
   that opened it, or what had focus for a search pick; a map popover's
   link, gone with its popover, gives way to the map.
 - **Closing:** Escape, a click on the backdrop, and *Close* all close it
-  the same way as Back.
+  the same way as Back. Escape works wherever focus is: the dialog's own
+  `cancel` (Escape with focus outside its content, as when the control that
+  had it is gone) closes it through the Atlas too.
 - **URL and history** (`site/src/lib/detail.ts`): the modal is
   `detail=plant/<id>` or `detail=project/<id>`, beside every other
   parameter, which it doesn't change. Opening it pushes a history entry,
