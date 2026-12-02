@@ -133,7 +133,6 @@ canvas { display: block; width: 100%; height: 100%; }
       </select></label>
     <label class="pick" id="pGroup" hidden>
       <select id="group" aria-label="Group places by">
-        <option value="county">by county</option>
         <option value="eco">by ecoregion</option>
         <option value="state">by state</option>
       </select></label>
@@ -157,9 +156,9 @@ canvas { display: block; width: 100%; height: 100%; }
   </div>
   <div class="tries"><span>Try:</span>
     <button type="button" data-try="oak">Where are we using Oregon white oak the most?</button>
-    <button type="button" data-try="norcal">Most common shrubs in Northern California</button>
+    <button type="button" data-try="shrubs">Most common shrubs in the Central California Foothills</button>
     <button type="button" data-try="trees">Compare our top trees</button>
-    <button type="button" data-try="metros">Seattle vs. Portland vs. LA counties</button>
+    <button type="button" data-try="ecos">Puget Lowland vs. Willamette Valley vs. Southern California coast</button>
     <button type="button" data-try="reset">Everything</button>
   </div>
 </section>
@@ -194,7 +193,7 @@ canvas { display: block; width: 100%; height: 100%; }
   const P = D.plants;
   const MAX_LAYERS = 6;
   const ANGLES = [15, 75, 0, 45, 30, 60];
-  const state = { show: 'species', group: 'county', species: '', form: '', place: '', ptype: '', measure: 'plants', mode: 'dots', scale: 'shared', hot: null, sel: [] };
+  const state = { show: 'species', group: 'eco', species: '', form: '', place: '', ptype: '', measure: 'plants', mode: 'dots', scale: 'shared', hot: null, sel: [] };
   $('note').textContent = `Prototype · ${D.projects.filter((p) => !p.gen).length} repo fixture projects + ${D.projects.filter((p) => p.gen).length} generated ones`;
 
   // ---- controls
@@ -204,29 +203,19 @@ canvas { display: block; width: 100%; height: 100%; }
   $('form').innerHTML += Object.entries(L.form).map(([k, v]) => `<option value="${k}">${v.toLowerCase()}</option>`).join('');
   $('ptype').innerHTML += Object.entries(L.type).map(([k, v]) => `<option value="${k}">${v.toLowerCase()} projects</option>`).join('');
   const has = (key) => new Set(D.projects.map((p) => p[key]));
-  const counties = [...has('county')].filter(Boolean).sort((a, b) => L.county[a].localeCompare(L.county[b]));
   const ecos = [...has('eco')].filter(Boolean).sort((a, b) => L.eco[a].localeCompare(L.eco[b]));
   $('place').innerHTML = '<option value="">all three states</option>'
     + '<optgroup label="States">' + Object.entries(L.state).map(([k, v]) => `<option value="state:${k}">${v}</option>`).join('') + '</optgroup>'
-    + '<optgroup label="Named regions (config)"><option value="preset:norcal">Northern California</option><option value="preset:socal">Southern California</option><option value="preset:wwa">Western Washington</option></optgroup>'
-    + '<optgroup label="Ecoregions">' + ecos.map((k) => `<option value="eco:${k}">${L.eco[k]}</option>`).join('') + '</optgroup>'
-    + '<optgroup label="Counties">' + counties.map((k) => `<option value="county:${k}">${L.county[k]}</option>`).join('') + '</optgroup>';
+    + '<optgroup label="Ecoregions">' + ecos.map((k) => `<option value="eco:${k}">${L.eco[k]}</option>`).join('') + '</optgroup>';
 
-  const PRESETS = {
-    norcal: { label: 'Northern California', test: (p) => p.state === 'CA' && p.loc[1] >= 37.2 },
-    socal: { label: 'Southern California', test: (p) => p.state === 'CA' && p.loc[1] < 35.0 },
-    wwa: { label: 'Western Washington', test: (p) => p.state === 'WA' && p.loc[0] < -121.3 },
-  };
   function placeTest(v) {
     if (!v) return () => true;
     const [k, id] = v.split(':');
-    if (k === 'preset') return PRESETS[id].test;
     return (p) => p[k] === id;
   }
   function placeLabel(v) {
     if (!v) return 'WA, OR, and CA';
     const [k, id] = v.split(':');
-    if (k === 'preset') return PRESETS[id].label;
     return L[k][id];
   }
 
@@ -291,7 +280,7 @@ canvas { display: block; width: 100%; height: 100%; }
     const what = sp || (form ? `${form} species` : 'species');
     if (s.show === 'species') return `${pl(R.species.length, (form ? form + ' ' : '') + 'species')} on ${pl(R.projects.length, type + 'projects')} in ${where}`;
     if (s.show === 'projects') return `${pl(R.projects.length, type + 'projects')} in ${where}${s.species || s.form ? ` using ${what}` : ''}`;
-    const g = { county: 'counties', eco: 'ecoregions', state: 'states' }[s.group];
+    const g = { eco: 'ecoregions', state: 'states' }[s.group];
     return `${pl(R.places.length, g)} in ${where} where ${type ? type + 'projects use ' : 'we use '}${what === 'species' ? 'any species' : what}`;
   }
   const lc = (c) => `--lc: var(--l${c}); --lc50: var(--l${c}-50)`;
@@ -522,13 +511,13 @@ canvas { display: block; width: 100%; height: 100%; }
   $('spClear').onclick = () => { state.species = ''; if (state.show === 'places') state.show = 'species'; sync(); render(); };
   $('mDots').onclick = () => { state.mode = 'dots'; $('mDots').setAttribute('aria-pressed', 'true'); $('mPins').setAttribute('aria-pressed', 'false'); draw(); };
   $('mPins').onclick = () => { state.mode = 'pins'; $('mPins').setAttribute('aria-pressed', 'true'); $('mDots').setAttribute('aria-pressed', 'false'); draw(); };
-  const base = { show: 'species', group: 'county', species: '', form: '', place: '', ptype: '', measure: 'plants', scale: 'shared', sel: [] };
-  const sp = (id, c) => ({ key: `species:${id}`, kind: 'species', id, group: 'county', c });
+  const base = { show: 'species', group: 'eco', species: '', form: '', place: '', ptype: '', measure: 'plants', scale: 'shared', sel: [] };
+  const sp = (id, c) => ({ key: `species:${id}`, kind: 'species', id, group: 'eco', c });
   const TRIES = {
     oak: { ...base, show: 'places', species: 'quercus-garryana' },
-    norcal: { ...base, form: 'shrub', place: 'preset:norcal', measure: 'projects' },
+    shrubs: { ...base, form: 'shrub', place: 'eco:6', measure: 'projects' },
     trees: () => { const R = run({ ...base, form: 'tree', measure: 'projects' }); return { ...base, form: 'tree', measure: 'projects', sel: R.species.slice(0, 3).map((x, i) => sp(x.id, i + 1)) }; },
-    metros: { ...base, show: 'places', measure: 'projects', sel: [['53033', 1], ['41051', 2], ['06037', 3]].map(([id, c]) => ({ key: `place:county:${id}`, kind: 'place', id, group: 'county', c })) },
+    ecos: { ...base, show: 'places', measure: 'projects', sel: [['2', 1], ['3', 2], ['85', 3]].map(([id, c]) => ({ key: `place:eco:${id}`, kind: 'place', id, group: 'eco', c })) },
     reset: base,
   };
   document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => {

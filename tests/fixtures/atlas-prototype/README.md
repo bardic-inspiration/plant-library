@@ -39,7 +39,7 @@ They are made up and exist only to give the density map enough points to
 judge. Each one:
 
 - sits near one of about 40 West Coast cities, weighted toward the large
-  metros, and takes its state, county, and ecoregion from `geo/`;
+  metros, and takes its state and ecoregion from `geo/`;
 - lists 6 to 18 plants, drawn by how often the fixture projects use each plant in
   the same state, ecoregion, and project type, with quantities drawn in a
   range set by the plant's form.
@@ -49,7 +49,3 @@ Portland and King County lists), so the generator weights about a dozen
 familiar Northwest species toward Washington and Oregon by hand. Without
 that, Oregon white oak copies a quirk of two fixture projects and lands
 mostly in Los Angeles.
-
-The named regions in the prototype's place menu (Northern California,
-Southern California, Western Washington) are rough latitude and longitude
-cuts, standing in for the configured regions the spec calls for.
