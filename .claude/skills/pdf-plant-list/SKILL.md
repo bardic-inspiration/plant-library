@@ -9,7 +9,7 @@ Reads a reference PDF's plant tables and description pages and writes
 `content/plant/` entries that cite it. It is the tool behind the Portland
 Plant List fixtures (`lists/portland-2016.json`); a new document gets a new
 config in `lists/`. The rules are the `plant-import` skill's and
-`docs/sources.md`'s: this only does the reading and writing.
+`docs/overview.md`'s: this only does the reading and writing.
 
 ## Setup
 
@@ -66,10 +66,8 @@ config in `lists/`. The rules are the `plant-import` skill's and
      additions to others are undone and redone, and an unchanged entry keeps
      its dates.
 6. **Then** as `plant-import` says: `npm run validate`, `npm run
-   attribution`, `npm run build`, and, since the config lives outside
-   `content/`, `npm run check` and `npm test`. Update the fixture set in
-   `docs/sources.md`: counts, what each trait was read from, names fixed,
-   and anything left out.
+   attribution`, `npm run build`, `npm run check`, and `npm test`. Note
+   counts, names fixed, and anything left out in the PR description.
 
 ## What it records
 

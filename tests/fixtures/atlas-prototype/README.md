@@ -1,9 +1,9 @@
 # Atlas question prototype
 
 A throwaway, single-file prototype of the question-bar Atlas that
-[spec/v1.1.0](../../../spec/v1.1.0/README.md) describes. It is the visual and
-behavioral reference for that spec: where the spec and the prototype differ,
-the spec wins.
+[spec/v1.1-brief.md](../../../spec/v1.1-brief.md) describes. It is the visual and
+behavioral reference for that brief: where the brief and the prototype differ,
+the brief wins.
 
 | File | What it is |
 |---|---|

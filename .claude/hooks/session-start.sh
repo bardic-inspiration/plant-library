@@ -6,4 +6,4 @@ cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}"
 if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
   npm ci --no-audit --no-fund >/dev/null 2>&1 || npm ci --no-audit --no-fund
 fi
-echo "Plant Atlas: read AGENTS.md first. Unbuilt design is in spec/; what exists is in docs/."
+echo "Plant Atlas: read AGENTS.md first."
