@@ -1,17 +1,9 @@
-<!-- Dev lane: everything but content, which a dev PR touches only as a migration. Branch dev/<short-description>. Title: `<area>: <summary>`. -->
-
-## What changes
-
-## Spec
-
-<!-- The spec/v1/ part this builds, and confirmation it was deleted from the spec and described in docs/. Or "none". -->
+## What changed
 
 ## Decisions
 
-<!-- Anything decided here, added as a row in docs/decisions.md. Or "none". -->
+<!-- Non-obvious design choices or trade-offs made in this PR (or "none"). -->
 
 ## Checks
 
-- [ ] `npm run validate` and `npm run build` pass
-- [ ] `npm run check` and `npm test` pass
-- [ ] `npm run a11y` passes (milestone-closing PRs)
+- [ ] `npm run validate && npm run build && npm run check && npm test`

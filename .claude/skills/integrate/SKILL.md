@@ -6,10 +6,9 @@ description: Check and integrate the submissions in inbox/, one content PR per s
 # Integrate
 
 What the routine follows, and what a session follows by hand. The rules
-live in [`docs/submissions.md`](../../../docs/submissions.md) (the inbox,
-results, professional opinion) and [`docs/sources.md`](../../../docs/sources.md)
-(sources and licensing); this is the workflow. It opens PRs and **never
-merges them**.
+live in `schemas/submission.schema.json`, `schemas/result.schema.json`,
+`lib/inbox.ts`, and [`docs/overview.md`](../../../docs/overview.md); this is
+the workflow. It opens PRs and **never merges them**.
 
 ## Ground rules
 
@@ -78,7 +77,7 @@ decides one by one, in this order:
 ### 4. Quality check
 
 - **Relevance.** Plants, regions, or content out of scope
-  ([spec scope](../../../spec/v1/README.md#subject-matter-and-scope)), and
+  ([scope](../../../docs/overview.md#scope)), and
   anything unrelated in a note or comment, is disregarded.
 - **Plausibility.** Compare each value with the entry and its sources. An
   outlier isn't silently accepted or dropped: it goes in the PR as a
@@ -131,8 +130,7 @@ If anything passed:
 
 ### 7. Close
 
-Write the result (the format is
-[docs/submissions.md#results](../../../docs/submissions.md#results)) to a
+Write the result (matching `schemas/result.schema.json`) to a
 file outside the inbox, then:
 
 ```
@@ -160,15 +158,13 @@ contributor, in words they can act on.
   projects go into the company copy.
 - A pasted plant list's names that match no plant enter as plain text, as
   the project schema allows.
-- An attached `plant-list` file isn't transcribed yet (an open question in
-  [spec/v1/sources.md](../../../spec/v1/sources.md#open-questions)): the
+- An attached `plant-list` file isn't transcribed yet: the
   file is `not-used`, saying so, and the rest of the submission is decided
   as usual.
 
 ## The fixture inbox
 
-`tests/fixtures/inbox/` holds one submission per case in
-[docs/submissions.md](../../../docs/submissions.md#the-fixture-inbox), against
+`tests/fixtures/inbox/` holds fixture submissions against
 the test fixture library, and `tests/fixtures/inbox-expected/<id>.json`
 documents each one's expected mechanical checks and result. To compare a
 run with it, work on a copy, so the fixtures stay put:

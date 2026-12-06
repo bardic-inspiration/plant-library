@@ -4,7 +4,7 @@ name: deploy
 # workflow artifact, and publish the draft to GitHub Pages at /plant-atlas/ (the
 # repository's name, matched by `base` in config/site.json): the Atlas's own content,
 # whose prototype plants are fixtures, so its pages carry a banner. The company copy
-# publishes the real build to its internal web server (docs/workflow.md).
+# publishes the real build to its internal web server (docs/overview.md).
 
 on:
   push:

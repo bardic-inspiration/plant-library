@@ -5,13 +5,13 @@ description: Add plants to the library from registered sources, with full proven
 
 # Plant import
 
-Adds plant entries whose every fact cites a registered source (P5). The
-rules live in `docs/content-model.md` and `docs/sources.md`; this is the
-session workflow.
+Adds plant entries whose every fact cites a registered source. The rules
+live in `schemas/plant.schema.json`, `lib/validate.ts`, and `docs/overview.md`;
+this is the session workflow.
 
 ## Which stage
 
-The repo is in the **prototype** stage (`docs/sources.md`, "Data stages"):
+The repo is in the **prototype** stage (`docs/overview.md`):
 plants are fixtures, and the production rules below are relaxed.
 
 - Mark every entry `meta.fixture: true`.
@@ -33,8 +33,7 @@ the entries; the rules here still apply.
 
 ## Pick the plants
 
-- From a request, from the fixture list in `docs/sources.md`, or from
-  `npm run coverage`, most used first.
+- From a request or from `npm run coverage`, most used first.
 - Skip anything out of scope: turf, edibles, houseplants, and
   plants not grown in Washington, Oregon, or California.
 
@@ -64,7 +63,6 @@ the entries; the rules here still apply.
 - Replace any text names in project and palette plant lists with refs to
   the new plants, in the same PR.
 - `npm run validate`, `npm run attribution`, `npm run build`.
-- Branch `content/<short-description>`; PR with the content template,
-  listing sources and any disagreements.
+- Open a PR listing sources and any disagreements.
 - A source worth registering is named in the PR for the owner. Never
   register a source without reading its terms.

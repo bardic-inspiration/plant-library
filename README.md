@@ -1,19 +1,6 @@
 # Plant Atlas
 
-A map-first atlas of what was planted where, for landscape architects
-working on the West Coast (Washington, Oregon, California). It stores plant,
-project, and palette data as files and builds a static site: the Atlas at
-`/`, with filters on the left, the map in the center, and the projects and
-species that match on the right, so a plant query also shows where it was
-used and a project query also shows what was planted there.
-
-What is built is described in [`docs/`](docs/README.md); what is left of the
-design is in [`spec/v1/`](spec/v1/README.md) (the production dataset, a
-project's hardiness zone, and the handover's `folder` store). The library holds 473
-prototype plants from the King County and Portland native plant lists in
-`docs/`; they are fixtures, approximate and not yet checked
-([`docs/sources.md`](docs/sources.md#the-prototype-fixture-set)), and the
-draft site at GitHub Pages is built from them.
+A map-first static atlas of what was planted where, for West Coast (WA, OR, CA) landscape architects. Plant, project, and palette data live as JSON files in `content/`; Astro + Preact build a static site with zero runtime services.
 
 ```bash
 npm ci
@@ -22,21 +9,15 @@ npm run build
 npm run preview
 ```
 
-`npm run build` builds the site from `content/`, under a banner while its
-plants are fixtures; `npm run build:fixtures` builds it from the small
-made-up library in `tests/fixtures/library/` that the tests use. Contributors start with [`AGENTS.md`](AGENTS.md).
+`npm run build` builds from `content/` (473 prototype fixture plants from King County and Portland native plant lists, plus fictional projects/palettes, shown under a fixture banner). `npm run build:fixtures` builds from the smaller test library in `tests/fixtures/library/`.
 
-The repo is modeled on
-[`ttrpg-library`](https://github.com/bardic-inspiration/ttrpg-library): one
-JSON file per entry, strict validation in CI, a static Astro site, and every
-change a pull request.
+## Docs
 
-## Status and license
+- [`docs/architecture.md`](docs/architecture.md) — repo layout, stack, build pipeline, scripts
+- [`docs/overview.md`](docs/overview.md) — scope, prototype vs. handover model, data stages, and design constraints
+- [`spec/v1.1-brief.md`](spec/v1.1-brief.md) — active brief for the question-bar Atlas rework
+- [`AGENTS.md`](AGENTS.md) — contributor / agent rules
 
-This repo is a personal, open source prototype under the MIT license
-([`LICENSE`](LICENSE)). It holds no real project data: its projects are
-made up, for testing. Real project data belongs to a company and will live
-only in a separate copy on that company's own server
-([`docs/workflow.md`](docs/workflow.md#the-prototype-and-the-company-copy)). Third-party
-data and image licensing is designed in
-[`docs/sources.md`](docs/sources.md).
+## License
+
+MIT ([`LICENSE`](LICENSE)). This repo is a personal, open-source prototype with no real project data; see [`docs/overview.md`](docs/overview.md) for the handover model and [`ATTRIBUTION.md`](ATTRIBUTION.md) for third-party data/image credits.
