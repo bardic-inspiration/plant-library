@@ -31,9 +31,9 @@
     "inbox": "tsx scripts/inbox/index.ts"
   },
   "dependencies": {
-    "@astrojs/preact": "^6.1.6",
+    "@astrojs/preact": "^6.1.7",
     "@fontsource/montserrat": "^5.3.0",
-    "astro": "^7.4.12",
+    "astro": "^7.5.1",
     "maplibre-gl": "^6.19.0",
     "marked": "^18.2.0",
     "minisearch": "^7.2.0",
