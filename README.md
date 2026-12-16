@@ -15,7 +15,7 @@ npm run preview
 
 - [`docs/architecture.md`](docs/architecture.md) — repo layout, stack, build pipeline, scripts
 - [`docs/overview.md`](docs/overview.md) — scope, prototype vs. handover model, data stages, and design constraints
-- [`spec/v1.1-brief.md`](spec/v1.1-brief.md) — active brief for the question-bar Atlas rework
+- [`spec/v1.1-brief.md`](spec/v1.1-brief.md) — points to the question-bar Atlas tracking issue ([#146](https://github.com/bardic-inspiration/plant-library/issues/146))
 - [`AGENTS.md`](AGENTS.md) — contributor / agent rules
 
 ## License
