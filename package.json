@@ -17,8 +17,6 @@
     "preview": "tsx scripts/serve.ts",
     "check": "tsc --noEmit && stylelint \"site/src/**/*.{css,astro}\" && tsx scripts/links.ts",
     "links": "tsx scripts/links.ts",
-    "lane": "tsx scripts/lane.ts",
-    "pr-summary": "tsx scripts/pr-summary.ts",
     "coverage": "tsx scripts/coverage.ts",
     "test": "vitest run",
     "a11y": "tsx scripts/a11y.ts",

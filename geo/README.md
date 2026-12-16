@@ -1,10 +1,9 @@
 # Boundary data
 
-The boundaries the build derives geography from (P6), and that the map
-draws as overlays (`config/overlays.json`): one source for both (P3). Each file is TopoJSON in WGS 84,
+The boundaries the build derives geography from (`lib/geo.ts`), and that the map
+draws as overlays (`config/overlays.json`). Each file is TopoJSON in WGS 84,
 written by `npm run geo` ([`scripts/geo.ts`](../scripts/geo.ts)); don't edit
-them by hand. How they're used is in
-[docs/geography.md](../docs/geography.md).
+them by hand.
 
 | File | Features | Properties | Source |
 |---|---|---|---|
@@ -14,9 +13,8 @@ them by hand. How they're used is in
 | `ecoregions.topojson` | 20 | `id` (US Level III code), `name` | `epa-ecoregions` |
 
 Hardiness zones aren't here yet: the USDA 2023 zone data's terms (published
-through PRISM at Oregon State) haven't been read, so the layer and
-`geo.hardinessZone` wait on that open question
-([spec/v1/data-model.md](../spec/v1/data-model.md#open-questions)).
+through PRISM at Oregon State) haven't been cleared yet, so `geo.hardinessZone`
+is deferred.
 
 ## Sources
 
