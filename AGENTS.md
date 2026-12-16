@@ -6,7 +6,7 @@ Lightweight rules for changing this repo (solo-dev, pre-release prototype).
 
 - [`docs/architecture.md`](docs/architecture.md): layout, stack, build pipeline, scripts.
 - [`docs/overview.md`](docs/overview.md): scope, prototype vs. handover model, data stages, and non-obvious design constraints.
-- [`spec/v1.1-brief.md`](spec/v1.1-brief.md): active brief for the question-bar Atlas rework (reference prototype in [`tests/fixtures/atlas-prototype/`](tests/fixtures/atlas-prototype/README.md)).
+- [`spec/v1.1-brief.md`](spec/v1.1-brief.md): points to the question-bar Atlas tracking issue, [#146](https://github.com/bardic-inspiration/plant-library/issues/146) (reference prototype in [`tests/fixtures/atlas-prototype/`](tests/fixtures/atlas-prototype/README.md)).
 
 ## Workflow
 

@@ -15,7 +15,7 @@ scripts/                           npm script entry points
 site/                              Astro project (src/, public/, astro.config.mjs)
 tests/                             Vitest suites; tests/fixtures/library is the test data root
 docs/                              architecture, overview, and reference plant-list PDFs
-spec/                              active design brief (v1.1-brief.md)
+spec/                              pointer to the active tracking issue (v1.1-brief.md)
 .claude/, .github/                 session hook/skills; CI and deploy workflows
 ```
 

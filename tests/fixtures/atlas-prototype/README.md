@@ -1,9 +1,9 @@
 # Atlas question prototype
 
-A throwaway, single-file prototype of the question-bar Atlas that
-[spec/v1.1-brief.md](../../../spec/v1.1-brief.md) describes. It is the visual and
-behavioral reference for that brief: where the brief and the prototype differ,
-the brief wins.
+A throwaway, single-file prototype of the question-bar Atlas that the
+tracking issue [#146](https://github.com/bardic-inspiration/plant-library/issues/146)
+describes. It is the visual and behavioral reference for that issue: where the
+issue and the prototype differ, the issue wins.
 
 | File | What it is |
 |---|---|
